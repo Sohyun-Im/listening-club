@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1f120d">
   <title>Listening Club</title>
-  <link rel="stylesheet" href="styles.css?v=club-room">
+  <link rel="stylesheet" href="styles.css?v=genre-room">
   <link rel="preload" as="image" href="assets/club-wall.webp">
-  <script type="module" src="club.js?v=club-live"></script>
+  <script type="module" src="club.js?v=genre-room"></script>
 </head>
 <body data-scene="room">
   <header class="topbar">
@@ -37,6 +37,18 @@
       </div>
       <div class="room-panel" id="room-panel" hidden>
         <p class="room-status" id="room-status" role="status"></p>
+        <div class="room-bins" id="room-bins" hidden>
+          <select id="room-bin-select" aria-label="Choose a record bin"></select>
+          <div class="room-bin-flip" id="room-bin-flip" hidden>
+            <button class="button" id="room-bin-previous" type="button" aria-label="Previous sleeve in bin">←</button>
+            <div class="room-bin-readout" role="status">
+              <span id="room-bin-name"></span>
+              <span id="room-bin-position"></span>
+            </div>
+            <button class="button" id="room-bin-next" type="button" aria-label="Next sleeve in bin">→</button>
+            <button class="button cue-a" id="room-bin-pick" type="button">Pick up sleeve</button>
+          </div>
+        </div>
         <div class="room-actions">
           <button class="button" id="room-rack" type="button">Walk to records</button>
           <button class="button" id="room-booth" type="button">Walk to turntables</button>
@@ -44,7 +56,7 @@
           <button class="button cue-b" id="room-drop-b" type="button" hidden>Place on B</button>
           <button class="button room-chair" id="room-chair" type="button" hidden>Sit in the chair</button>
         </div>
-        <p class="room-hint" id="room-hint"><span class="desktop-hint">WASD to walk · Drag to look · Click a sleeve</span><span class="touch-hint">Tap a sleeve or turntable · Drag to look</span></p>
+        <p class="room-hint" id="room-hint"><span class="desktop-hint">WASD to walk · Drag to look · Click a bin</span><span class="touch-hint">Tap a bin or turntable · Drag to look</span></p>
       </div>
       <div id="room-held" class="room-held" hidden>
         <img id="room-held-cover" alt="" hidden>

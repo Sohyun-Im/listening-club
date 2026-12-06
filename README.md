@@ -58,7 +58,7 @@ The genre bins use the first recognized artist genre from the WASABI RDF, then t
 
 ### Walkthrough
 
-The first-person room opens by default and is also available at [Room](http://127.0.0.1:8824/club/#room). Walk with WASD or tap a destination, then drag to look. Select a sleeve on the wooden rack or browse the full wall to pick one up. You can set it on Deck A or B before sitting, or carry it straight to the listening chair and let the club place it. Sitting plays the cued preview with tape hiss. Footsteps follow the distance walked. The Foley and hiss are synthesized local sounds.
+The first-person room opens by default and is also available at [Room](http://127.0.0.1:8824/club/#room). Walk with WASD or tap a destination, then drag to look. The 3D rack and the close-up wall share the same WASABI genre bins and your position in each stack. Click a labeled compartment or choose its bin when you reach the rack. Flip the layered sleeves in the room, or open the same bin in the close-up to search or jump by letter. Pick up a sleeve from either view. You can set it on Deck A or B before sitting, or carry it straight to the listening chair and let the club place it. Sitting plays the cued preview with tape hiss. Footsteps follow the distance walked. The Foley and hiss are synthesized local sounds.
 
 The room uses a locally bundled Three.js 0.187.0 build. The record wall and booth remain directly accessible from their tabs.
 

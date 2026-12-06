@@ -267,9 +267,9 @@ export function makeListeningScene(viewport, catalogue) {
   }
 
   function updateRack() {
-    for (const { bin, layers } of racks.values()) {
+    for (const display of racks.values()) {
+      const { bin, layers } = display;
       const position = catalogue.positions.get(bin.id) ?? bin.front;
-      const display = racks.get(bin.id);
       if (display.position === position) continue;
       display.position = position;
       const last = bin.artists.length - 1;

@@ -1,9 +1,11 @@
-import { makeListeningScene, stops, THREE } from "./room-scene.js";
+import { makeListeningScene, stops, THREE } from "./room-scene.js?v=genre-room";
+import { recordFor } from "./sleeve-catalog.js";
 
 const eyeHeight = 1.67;
 const sittingHeight = 1.17;
 const walkingSpeed = 2.46;
 const stepDistance = .57;
+const counts = new Intl.NumberFormat("en");
 const walkKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const clamp = THREE.MathUtils.clamp;
 const near = (position, target) => Math.hypot(position.x - target.x, position.z - target.z) < .85;
@@ -32,9 +34,9 @@ function walkingRoute(from, destination) {
   return [destination];
 }
 
-export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSeat, onStand, onGesture, sound, availableDeck }) {
+export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onSeat, onStand, onGesture, sound, availableDeck }) {
   const get = (id) => document.getElementById(id);
-  const { camera, renderer, targets, resize, render, updateDecks } = makeListeningScene(viewport, records);
+  const { camera, renderer, targets, racks, resize, render, updateDecks, updateRack } = makeListeningScene(viewport, catalogue);
   const canvas = renderer.domElement;
   const raycaster = new THREE.Raycaster();
   const keys = new Set();
@@ -49,7 +51,17 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
     heldImage: get("room-held-cover"),
     heldTitle: get("room-held-title"),
     status: get("room-status"),
+    bins: get("room-bins"),
+    binSelect: get("room-bin-select"),
+    flip: get("room-bin-flip"),
+    binName: get("room-bin-name"),
+    binPosition: get("room-bin-position"),
+    previous: get("room-bin-previous"),
+    next: get("room-bin-next"),
+    pick: get("room-bin-pick"),
   };
+  controls.binSelect.replaceChildren(new Option("Choose a bin", ""),
+    ...[...racks.values()].map(({ bin }) => new Option(bin.title, bin.id)));
   const position = new THREE.Vector3(.35, eyeHeight, 4.70);
   let [yaw, pitch] = getLookAngles(position.x, position.y, position.z, [-.3, 1.72, -4.43]);
   let held;
@@ -58,6 +70,8 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
   let hasSat = false;
   let seatMove;
   let walking;
+  let activeRack;
+  let glance;
   let active = false;
   let previousTime;
   let stepAt = .20;
@@ -70,10 +84,26 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
     controls.status.textContent = message;
   }
 
+  function byRack() {
+    return position.z < .15 && Math.abs(position.x - stops.rack.x) < 3.55;
+  }
+
+  function binPosition() {
+    if (!activeRack) return 0;
+    return catalogue.positions.get(activeRack.bin.id) ?? activeRack.bin.front;
+  }
+
+  function readyToFlip() {
+    return !seated && !walking && activeRack && near(position, activeRack.destination);
+  }
+
   function refreshControls() {
-    const rackNear = near(position, stops.rack);
+    const rackNear = byRack();
     const boothNear = near(position, stops.booth);
-    const pose = [rackNear, boothNear, Boolean(walking), Boolean(held), Boolean(queued), seated, Boolean(seatMove)].join();
+    const binReady = Boolean(readyToFlip());
+    const at = binPosition();
+    const pose = [rackNear, boothNear, Boolean(walking), Boolean(held), Boolean(queued), seated,
+      Boolean(seatMove), activeRack?.bin.id, binReady, at].join();
     if (pose === lastControls) return;
     lastControls = pose;
     controls.rack.textContent = rackNear ? "Browse records" : "Walk to records";
@@ -86,6 +116,42 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
     controls.a.hidden = !(held && boothNear && !seated);
     controls.b.hidden = controls.a.hidden;
     controls.held.hidden = !held;
+    controls.bins.hidden = !rackNear || seated || Boolean(walking);
+    controls.binSelect.value = activeRack?.bin.id ?? "";
+    controls.flip.hidden = !binReady;
+    if (binReady) {
+      const record = recordFor(activeRack.bin.artists[at]);
+      controls.binName.textContent = record.artistOnly ? record.artist : `${record.artist} · ${record.title}`;
+      controls.binPosition.textContent = `${counts.format(at + 1)} / ${counts.format(activeRack.bin.artists.length)}`;
+      controls.previous.disabled = at === 0;
+      controls.next.disabled = at === activeRack.bin.artists.length - 1;
+    }
+  }
+
+  function setBinPosition(index, audible = false) {
+    if (!activeRack) return;
+    const next = clamp(index, 0, activeRack.bin.artists.length - 1);
+    if (next === binPosition()) return;
+    catalogue.positions.set(activeRack.bin.id, next);
+    updateRack();
+    if (audible) sound("sleeve");
+    refreshControls();
+  }
+
+  function visitBin(id, index) {
+    const rack = racks.get(id);
+    if (!rack || seated || seatMove) return;
+    activeRack = rack;
+    if (index !== undefined) setBinPosition(index);
+    const look = () => { glance = { point: rack.destination.look, remaining: .72 }; };
+    if (near(position, rack.destination) && !walking) {
+      look();
+      refreshControls();
+    } else travel(rack.destination, look);
+  }
+
+  function pickFront() {
+    if (readyToFlip()) pick(recordFor(activeRack.bin.artists[binPosition()]));
   }
 
   function pick(record) {
@@ -94,7 +160,7 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
     controls.heldImage.hidden = !record.cover;
     if (record.cover) controls.heldImage.src = record.cover;
     else controls.heldImage.removeAttribute("src");
-    inform(record.audio ? `${record.title} in hand` : `${record.title} · No saved preview`);
+    inform(`${record.title} in hand`);
     sound("sleeve");
     refreshControls();
   }
@@ -129,7 +195,8 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
 
   function travel(stop, arrived) {
     if (seatMove || seated) return;
-    const destination = stops[stop];
+    const destination = typeof stop === "string" ? stops[stop] : stop;
+    glance = null;
     walking = { destination, reached: arrived, waypoints: walkingRoute(position, destination) };
     inform("");
     refreshControls();
@@ -137,9 +204,12 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
 
   function choose(action) {
     if (seated) return;
-    if (action.type === "record") {
-      if (near(position, stops.rack)) pick(action.record);
-      else travel("rack", () => pick(action.record));
+    if (action.type === "bin") {
+      visitBin(action.id);
+    } else if (action.type === "sleeve") {
+      if (activeRack?.bin.id !== action.id || !readyToFlip()) visitBin(action.id, action.index);
+      else if (action.index === binPosition()) pickFront();
+      else setBinPosition(action.index, true);
     } else if (action.type === "deck") {
       const whenThere = held ? () => settleRecord(action.index) : onBooth;
       if (near(position, stops.booth)) whenThere();
@@ -147,14 +217,17 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
     } else if (action.type === "chair") {
       if (near(position, stops.chair)) sit();
       else travel("chair", sit);
-    } else if (near(position, stops.rack)) onBrowse();
-    else travel("rack", onBrowse);
+    } else if (byRack()) onBrowse(activeRack?.bin.id);
+    else travel("rack", () => onBrowse(activeRack?.bin.id));
   }
 
   controls.rack.addEventListener("click", () => {
     onGesture();
-    if (near(position, stops.rack)) onBrowse();
-    else travel("rack");
+    if (byRack()) onBrowse(activeRack?.bin.id);
+    else {
+      activeRack = null;
+      travel("rack");
+    }
   });
   controls.booth.addEventListener("click", () => {
     onGesture();
@@ -168,6 +241,19 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
   });
   controls.a.addEventListener("click", () => { onGesture(); settleRecord(0); });
   controls.b.addEventListener("click", () => { onGesture(); settleRecord(1); });
+
+  controls.binSelect.addEventListener("change", () => {
+    onGesture();
+    const id = controls.binSelect.value;
+    if (id) visitBin(id);
+    else {
+      activeRack = null;
+      travel("rack");
+    }
+  });
+  controls.previous.addEventListener("click", () => { if (readyToFlip()) setBinPosition(binPosition() - 1, true); });
+  controls.next.addEventListener("click", () => { if (readyToFlip()) setBinPosition(binPosition() + 1, true); });
+  controls.pick.addEventListener("click", pickFront);
 
   function aim(look, delta) {
     const [targetYaw, targetPitch] = getLookAngles(position.x, position.y, position.z, look);
@@ -239,6 +325,11 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
     let traveled = 0;
     if (seatMove) moveChair(delta);
     else if (!seated) traveled = walking ? moveToStop(delta) : moveFromKeys(delta);
+    if (glance && !walking && !seated) {
+      aim(glance.point, delta);
+      glance.remaining -= delta;
+      if (glance.remaining <= 0) glance = null;
+    }
     if (traveled) {
       phase += traveled;
       stepAt -= traveled;
@@ -286,6 +377,7 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
     pointer.moved += Math.hypot(dx, dy);
     if (pointer.moved < 5) return;
     walking = null;
+    glance = null;
     yaw -= dx * .0043;
     pitch = clamp(pitch - dy * .0038, -.87, .77);
   });
@@ -304,6 +396,12 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
 
   window.addEventListener("keydown", (event) => {
     if (!active || event.metaKey || event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) return;
+    if (event.target instanceof Element && event.target.closest("select, input, textarea")) return;
+    if (controls.flip.contains(event.target) && readyToFlip() && ["ArrowLeft", "ArrowRight"].includes(event.code)) {
+      event.preventDefault();
+      setBinPosition(binPosition() + (event.code === "ArrowLeft" ? -1 : 1), true);
+      return;
+    }
     if (["Space", "Enter"].includes(event.code) && event.target !== canvas) return;
     if (!walkKeys.has(event.code) && !["KeyE", "Space", "Enter"].includes(event.code)) return;
     event.preventDefault();
@@ -317,6 +415,7 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
       }
     } else if (!seated && !seatMove) {
       walking = null;
+      glance = null;
       keys.add(event.code);
     }
   });
@@ -329,12 +428,14 @@ export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSea
     active = enabled;
     previousTime = undefined;
     if (enabled) {
+      updateRack();
       resize();
       renderer.setAnimationLoop(frame);
     } else {
       keys.clear();
       pointer = null;
       walking = null;
+      glance = null;
       renderer.setAnimationLoop(null);
     }
     refreshControls();

@@ -1,4 +1,4 @@
-import { mountWall } from "./wall.js";
+import { mountWall } from "./wall.js?v=genre-room";
 import { buildSleeveCatalog, sleeveColor } from "./sleeve-catalog.js";
 import { LivePlayer, liveConfig } from "./live-player.js?v=1";
 
@@ -224,6 +224,7 @@ const tape = { seated: false, pending: false, player: new Player(0) };
 let walkView;
 let loadingRoom;
 let wallFromRoom = false;
+let requestedWallBin;
 let footfall = 0;
 
 function setRange(range, value, max = Number(range.max)) {
@@ -333,13 +334,13 @@ function openWalkthrough() {
     return;
   }
   if (loadingRoom || !catalogue) return;
-  loadingRoom = import("./room.js").then(({ mountRoom }) => {
+  loadingRoom = import("./room.js?v=genre-room").then(({ mountRoom }) => {
     walkView = mountRoom({
       viewport: byId("room-viewport"),
       catalogue,
       onBrowse: (binId) => {
         wallFromRoom = true;
-        wallView.openCollection(binId);
+        requestedWallBin = { id: binId };
         location.hash = "wall";
       },
       onBooth: () => { location.hash = "booth"; },
@@ -389,7 +390,12 @@ function showScene() {
   }
   if (scene === "room") openWalkthrough();
   else walkView?.setActive(false);
-  if (scene === "wall") wallView?.refresh();
+  if (scene === "wall") {
+    if (requestedWallBin) {
+      wallView?.openCollection(requestedWallBin.id);
+      requestedWallBin = undefined;
+    } else wallView?.refresh();
+  }
   if (scene !== previous) window.scrollTo(0, 0);
 }
 
