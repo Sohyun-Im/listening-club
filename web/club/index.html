@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f120d">
+  <title>Listening Club</title>
+  <link rel="stylesheet" href="styles.css?v=club-room">
+  <link rel="preload" as="image" href="assets/club-wall.webp">
+  <script type="module" src="club.js?v=club-live"></script>
+</head>
+<body data-scene="room">
+  <header class="topbar">
+    <div class="frame masthead">
+      <a class="brand" href="#room" aria-label="Listening Club home">
+        <span class="club-mark" aria-hidden="true"><span></span></span>
+        <span>Listening Club</span>
+      </a>
+      <nav class="scene-nav" aria-label="Rooms">
+        <a href="#room" aria-current="location">Room</a>
+        <a href="#wall">Record wall</a>
+        <a href="#booth">The booth</a>
+      </nav>
+      <button class="room-switch" id="room-switch" type="button" aria-pressed="false">
+        <span class="lamp" aria-hidden="true"></span> Room sound
+      </button>
+    </div>
+  </header>
+
+  <main class="frame">
+    <section class="room-scene" id="room" aria-labelledby="room-title" hidden>
+      <h1 id="room-title" class="sr-only">Listening room</h1>
+      <div id="room-viewport"></div>
+      <div class="room-fallback" id="room-fallback" hidden>
+        <a class="button" href="#wall">Go to the record wall</a>
+        <a class="button" href="#booth">Go to the booth</a>
+      </div>
+      <div class="room-panel" id="room-panel" hidden>
+        <p class="room-status" id="room-status" role="status"></p>
+        <div class="room-actions">
+          <button class="button" id="room-rack" type="button">Walk to records</button>
+          <button class="button" id="room-booth" type="button">Walk to turntables</button>
+          <button class="button cue-a" id="room-drop-a" type="button" hidden>Place on A</button>
+          <button class="button cue-b" id="room-drop-b" type="button" hidden>Place on B</button>
+          <button class="button room-chair" id="room-chair" type="button" hidden>Sit in the chair</button>
+        </div>
+        <p class="room-hint" id="room-hint"><span class="desktop-hint">WASD to walk · Drag to look · Click a sleeve</span><span class="touch-hint">Tap a sleeve or turntable · Drag to look</span></p>
+      </div>
+      <div id="room-held" class="room-held" hidden>
+        <img id="room-held-cover" alt="" hidden>
+        <span id="room-held-title"></span>
+      </div>
+    </section>
+
+
+    <section class="wall scene" id="record-wall" aria-labelledby="wall-title">
+      <div class="wall-head">
+        <div class="wall-heading">
+          <button id="wall-back" class="button wall-back" type="button" hidden>← All bins</button>
+          <h1 id="wall-title" tabindex="-1">Record wall</h1>
+        </div>
+        <div class="wall-controls">
+          <label class="search">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="record-search" type="search" placeholder="Find an artist or record" aria-label="Find an artist or record" autocomplete="off">
+          </label>
+          <label id="jump-control" class="letter-jump" hidden>
+            <span>A–Z</span>
+            <select id="jump-letter" aria-label="Jump to a letter"></select>
+          </label>
+        </div>
+      </div>
+      <div class="rack">
+        <p id="wall-message" class="notice" role="status" hidden></p>
+        <div class="shelf" id="record-shelf" aria-label="Record bins"></div>
+        <div class="browse-rack" id="browse-rack" hidden>
+          <div class="flip-stack" id="flip-stack" role="group" aria-label="Flip through the sleeves"></div>
+          <div class="flip-controls">
+            <button class="icon-button" id="previous-sleeve" type="button" aria-label="Previous record">←</button>
+            <div class="flip-readout" role="status">
+              <span id="flip-name"></span>
+              <span id="flip-count"></span>
+            </div>
+            <button class="icon-button" id="next-sleeve" type="button" aria-label="Next record">→</button>
+          </div>
+        </div>
+      </div>
+      <div class="wall-foot">
+        <a href="../directory.html">WASABI index ↗</a>
+        <span id="wall-count"></span>
+        <span data-session-mode>Local preview</span>
+      </div>
+    </section>
+
+    <section class="booth scene" id="booth" aria-labelledby="booth-title" hidden>
+      <div class="booth-head">
+        <h1 id="booth-title">The booth</h1>
+        <span data-session-mode>Local preview</span>
+      </div>
+      <div class="console">
+        <div class="decks" id="decks"></div>
+        <div class="mixer">
+          <section class="blend" aria-labelledby="blend-title">
+            <div class="blend-control">
+              <span class="blend-icon" aria-hidden="true"></span>
+              <div class="blend-label">
+                <h2 id="blend-title">Blend</h2>
+                <p id="blend-summary">Cue a record on each deck</p>
+              </div>
+            </div>
+            <button id="blend-button" class="button blend-button" type="button" disabled>Play blend</button>
+            <div id="blend-result" hidden></div>
+          </section>
+          <div class="session-plan" aria-label="Planned session">
+            <div class="plan-head">
+              <span>Session plan</span>
+              <output id="plan-time">80:00</output>
+            </div>
+            <div class="plan-strip" id="plan-strip" aria-hidden="true"></div>
+            <p id="plan-caption">3 min opening · 15 min batches</p>
+            <button class="button session-button" id="session-button" type="button" aria-label="Change session length" aria-haspopup="dialog">
+              <span class="clock-icon" aria-hidden="true"></span>
+              <span id="session-length">80 min</span>
+              <span class="chevron" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="frame transport-dock" id="transport-dock" aria-label="Deck playback"></div>
+  <div class="sr-only" id="announcement" role="status"></div>
+
+  <dialog id="record-dialog" aria-labelledby="record-dialog-title">
+    <form method="dialog" class="dialog-close">
+      <button class="icon-button" aria-label="Close record details">×</button>
+    </form>
+    <div class="record-detail">
+      <div class="art detail-art" id="detail-art"></div>
+      <div class="detail-copy">
+        <p class="detail-meta" id="detail-meta"></p>
+        <h2 id="record-dialog-title"></h2>
+        <p id="detail-artist"></p>
+        <p id="detail-audio"></p>
+        <a id="detail-credit" href="#" target="_blank" rel="noopener noreferrer" hidden>Cover source ↗</a>
+      </div>
+    </div>
+    <div class="dialog-actions">
+      <button class="button cue-a" type="button" data-cue="0">Cue on A</button>
+      <button class="button cue-b" type="button" data-cue="1">Cue on B</button>
+      <button id="room-pick-up" class="button cue-a" type="button" hidden>Pick up sleeve</button>
+    </div>
+  </dialog>
+
+  <dialog id="session-dialog" aria-labelledby="session-dialog-title">
+    <form method="dialog" class="dialog-close">
+      <button class="icon-button" aria-label="Close session settings">×</button>
+    </form>
+    <form id="session-form" class="session-form">
+      <h2 id="session-dialog-title">Session length</h2>
+      <p>For either deck or a blend.</p>
+      <div id="duration-presets" class="duration-presets"></div>
+      <label for="duration-input">Minutes</label>
+      <input id="duration-input" type="number" min="3" max="480" step="1" required>
+      <p id="duration-description"></p>
+      <button class="button cue-a" type="submit">Set session</button>
+    </form>
+  </dialog>
+
+  <template id="deck-template">
+    <section class="deck">
+      <div class="deck-head">
+        <span class="deck-id"><span class="lamp" aria-hidden="true"></span><span class="deck-name"></span></span>
+        <span class="deck-status"></span>
+        <button class="icon-button eject" type="button"><span aria-hidden="true"></span></button>
+      </div>
+      <div class="deck-track">
+        <div class="platter" aria-hidden="true"><div class="vinyl"><div class="deck-label"></div></div><span class="tonearm"></span></div>
+        <div class="track-info">
+          <h3 class="track-title"></h3>
+          <p class="track-artist"></p>
+          <div class="play-strip">
+            <button class="icon-button transport" type="button"><span aria-hidden="true"></span></button>
+            <div class="track-timing">
+              <input class="seek" type="range" min="0" max="1" value="0" step="0.01">
+              <span class="track-clock">0:00 <span>/</span> 0:00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <label class="deck-volume">
+        <span>Level</span>
+        <input type="range" class="volume" min="0" max="100" value="76">
+      </label>
+    </section>
+  </template>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crossfade — Artist atlas</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/atlas.js"></script>
+</head>
+<body>
+<main>
+  <section class="atlas" aria-label="Artist atlas">
+    <canvas id="map" aria-label="Artist map. Use search to select an artist by name."></canvas>
+    <header class="top">
+      <div class="mark"><span class="symbol" aria-hidden="true">◒</span><h1>Crossfade</h1></div>
+      <div class="search"><input id="search" type="search" placeholder="Find an artist" aria-label="Find an artist" autocomplete="off"><div id="results" hidden></div></div>
+    </header>
+    <nav id="graphs" aria-label="WASABI graph"><button data-graph="cultural" aria-pressed="true">Culture</button><button data-graph="harmonic" aria-pressed="false">Harmony</button><button data-graph="contrast" aria-pressed="false">Contrast</button></nav>
+    <footer class="mapfoot"><a href="https://github.com/gfazekas-decpbh/wsim-tools" target="_blank" rel="noopener">WASABI · UMAP</a><span id="coverage"></span><button id="home" aria-label="Reset map view">◎</button></footer>
+  </section>
+  <aside aria-label="Sound controls">
+    <div class="panel">
+      <section class="artist">
+        <div class="label"><span id="graph-label">Cultural neighbors</span><button id="pin" type="button">Pick harmony source</button></div>
+        <h2 id="artist">Select an artist</h2>
+        <div id="sources" hidden><button id="primary" class="source"></button><button id="harmonic" class="source"></button><button id="unpin" aria-label="Remove harmony source">×</button></div>
+        <div id="neighbors" aria-label="Graph neighbors"></div>
+      </section>
+      <section class="words">
+        <div class="label"><span>Artist keywords</span><span id="tag-count"></span></div>
+        <div id="keywords" aria-label="Artist keywords"></div>
+        <div class="label patch-label"><span>Cross-attention</span><label>Boost <select id="strength" aria-label="Boost multiplier"><option value="2">2×</option><option value="4" selected>4×</option><option value="8">8×</option></select></label></div>
+        <div id="patches" aria-label="Boost routing">
+          <button class="patch rhythm" data-facet="rhythm" aria-pressed="true"><span>Rhythm</span><small></small></button>
+          <button class="patch harmony" data-facet="harmony_mood" aria-pressed="false"><span>Harmony</span><small></small></button>
+          <button class="patch texture" data-facet="texture" aria-pressed="false"><span>Texture</span><small></small></button>
+        </div>
+      </section>
+      <section class="prompt">
+        <div class="label"><label for="prompt">Prompt</label><button id="enhance" disabled>Enhance ↗</button></div>
+        <textarea rows="4" maxlength="1400" id="prompt" placeholder="Describe the sound"></textarea>
+        <details id="settings"><summary>Prompt API</summary><label>OpenAI API key <input id="key" type="password" autocomplete="off" placeholder="Optional if set in server environment"></label></details>
+      </section>
+    </div>
+    <section class="transport">
+      <div class="label"><span>Stable Audio Medium · Mac</span><span>20 s</span></div>
+      <div class="render"><select id="route" aria-label="Attention routing"><option value="compare">Compare all three</option><option value="proposed">Proposed</option><option value="swapped">Swapped</option><option value="baseline">No boost</option></select><button id="render">Render <span aria-hidden="true">↗</span></button></div>
+      <div id="status" role="status"></div>
+      <div id="takes"></div>
+    </section>
+  </aside>
+</main>
+</body>
+</html>

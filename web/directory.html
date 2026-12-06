@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WASABI Artists</title>
+  <link rel="stylesheet" href="/artists.css">
+  <script type="module" src="/artists.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>WASABI Artists</h1>
+      <input id="search" type="search" placeholder="Search artists" aria-label="Search artists" autocomplete="off">
+    </header>
+    <nav id="index" aria-label="Filter by first letter"></nav>
+    <p id="count" class="meta" role="status">Loading artists…</p>
+    <ul id="artists" aria-label="Artists"></ul>
+    <footer>
+      <button id="previous" type="button" disabled>Previous</button>
+      <span id="page"></span>
+      <button id="next" type="button" disabled>Next</button>
+      <a href="https://doi.org/10.5281/zenodo.5603369">WASABI dataset</a>
+    </footer>
+  </main>
+</body>
+</html>

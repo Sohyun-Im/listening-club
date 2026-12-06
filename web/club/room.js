@@ -1,0 +1,344 @@
+import { makeListeningScene, stops, THREE } from "./room-scene.js";
+
+const eyeHeight = 1.67;
+const sittingHeight = 1.17;
+const walkingSpeed = 2.46;
+const stepDistance = .57;
+const walkKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+const clamp = THREE.MathUtils.clamp;
+const near = (position, target) => Math.hypot(position.x - target.x, position.z - target.z) < .85;
+
+function getLookAngles(x, y, z, [targetX, targetY, targetZ]) {
+  return [
+    Math.atan2(x - targetX, z - targetZ),
+    Math.atan2(targetY - y, Math.hypot(targetX - x, targetZ - z)),
+  ];
+}
+
+function chairBlocks(x, z) {
+  return Math.abs(x - stops.chair.x) < .72 && z > 1.87 && z < 2.98;
+}
+
+function walkingRoute(from, destination) {
+  for (let sample = 1; sample < 12; sample++) {
+    const t = sample / 12;
+    const x = THREE.MathUtils.lerp(from.x, destination.x, t);
+    const z = THREE.MathUtils.lerp(from.z, destination.z, t);
+    if (chairBlocks(x, z)) {
+      const side = stops.chair.x + (from.x < stops.chair.x ? -.91 : .91);
+      return [{ x: side, z: from.z }, { x: side, z: destination.z }, destination];
+    }
+  }
+  return [destination];
+}
+
+export function mountRoom({ viewport, records, onBrowse, onBooth, onPlace, onSeat, onStand, onGesture, sound, availableDeck }) {
+  const get = (id) => document.getElementById(id);
+  const { camera, renderer, targets, resize, render, updateDecks } = makeListeningScene(viewport, records);
+  const canvas = renderer.domElement;
+  const raycaster = new THREE.Raycaster();
+  const keys = new Set();
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const controls = {
+    rack: get("room-rack"),
+    booth: get("room-booth"),
+    chair: get("room-chair"),
+    a: get("room-drop-a"),
+    b: get("room-drop-b"),
+    held: get("room-held"),
+    heldImage: get("room-held-cover"),
+    heldTitle: get("room-held-title"),
+    status: get("room-status"),
+  };
+  const position = new THREE.Vector3(.35, eyeHeight, 4.70);
+  let [yaw, pitch] = getLookAngles(position.x, position.y, position.z, [-.3, 1.72, -4.43]);
+  let held;
+  let queued;
+  let seated = false;
+  let hasSat = false;
+  let seatMove;
+  let walking;
+  let active = false;
+  let previousTime;
+  let stepAt = .20;
+  let phase = 0;
+  let bob = 0;
+  let pointer;
+  let lastControls = "";
+
+  function inform(message) {
+    controls.status.textContent = message;
+  }
+
+  function refreshControls() {
+    const rackNear = near(position, stops.rack);
+    const boothNear = near(position, stops.booth);
+    const pose = [rackNear, boothNear, Boolean(walking), Boolean(held), Boolean(queued), seated, Boolean(seatMove)].join();
+    if (pose === lastControls) return;
+    lastControls = pose;
+    controls.rack.textContent = rackNear ? "Browse records" : "Walk to records";
+    controls.booth.textContent = boothNear ? "Open booth" : "Walk to turntables";
+    controls.chair.textContent = seated ? "Stand up" : held || queued ? "Sit & listen" : "Sit in the chair";
+    controls.rack.hidden = seated;
+    controls.booth.hidden = seated || (held && boothNear);
+    controls.chair.hidden = !(held || queued || seated || hasSat);
+    controls.chair.disabled = Boolean(seatMove);
+    controls.a.hidden = !(held && boothNear && !seated);
+    controls.b.hidden = controls.a.hidden;
+    controls.held.hidden = !held;
+  }
+
+  function pick(record) {
+    held = record;
+    controls.heldTitle.textContent = record.title;
+    controls.heldImage.hidden = !record.cover;
+    if (record.cover) controls.heldImage.src = record.cover;
+    else controls.heldImage.removeAttribute("src");
+    inform(record.audio ? `${record.title} in hand` : `${record.title} · No saved preview`);
+    sound("sleeve");
+    refreshControls();
+  }
+
+  function settleRecord(index) {
+    if (!held) return;
+    const record = held;
+    held = null;
+    onPlace(index, record);
+    queued = { index, record };
+    inform(`${record.title} on Deck ${index ? "B" : "A"}`);
+    sound("sleeve");
+    refreshControls();
+  }
+
+  function stand() {
+    seated = false;
+    onStand();
+    seatMove = { seated: false, elapsed: 0, firstY: position.y, firstZ: position.z };
+    inform("");
+    refreshControls();
+  }
+
+  function sit() {
+    if (seated || seatMove) return;
+    if (held) settleRecord(availableDeck());
+    seated = true;
+    hasSat = true;
+    seatMove = { seated: true, elapsed: 0, firstY: position.y, firstZ: position.z };
+    refreshControls();
+  }
+
+  function travel(stop, arrived) {
+    if (seatMove || seated) return;
+    const destination = stops[stop];
+    walking = { destination, reached: arrived, waypoints: walkingRoute(position, destination) };
+    inform("");
+    refreshControls();
+  }
+
+  function choose(action) {
+    if (seated) return;
+    if (action.type === "record") {
+      if (near(position, stops.rack)) pick(action.record);
+      else travel("rack", () => pick(action.record));
+    } else if (action.type === "deck") {
+      const whenThere = held ? () => settleRecord(action.index) : onBooth;
+      if (near(position, stops.booth)) whenThere();
+      else travel("booth", whenThere);
+    } else if (action.type === "chair") {
+      if (near(position, stops.chair)) sit();
+      else travel("chair", sit);
+    } else if (near(position, stops.rack)) onBrowse();
+    else travel("rack", onBrowse);
+  }
+
+  controls.rack.addEventListener("click", () => {
+    onGesture();
+    if (near(position, stops.rack)) onBrowse();
+    else travel("rack");
+  });
+  controls.booth.addEventListener("click", () => {
+    onGesture();
+    if (near(position, stops.booth)) onBooth();
+    else travel("booth");
+  });
+  controls.chair.addEventListener("click", () => {
+    onGesture();
+    if (seated) stand();
+    else choose({ type: "chair" });
+  });
+  controls.a.addEventListener("click", () => { onGesture(); settleRecord(0); });
+  controls.b.addEventListener("click", () => { onGesture(); settleRecord(1); });
+
+  function aim(look, delta) {
+    const [targetYaw, targetPitch] = getLookAngles(position.x, position.y, position.z, look);
+    const difference = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
+    yaw += difference * Math.min(1, delta * 5.3);
+    pitch = THREE.MathUtils.damp(pitch, targetPitch, 5, delta);
+  }
+
+  function moveToStop(delta) {
+    const point = walking.waypoints[0];
+    const dx = point.x - position.x;
+    const dz = point.z - position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > .035) {
+      const meters = Math.min(walkingSpeed * delta, distance);
+      position.x += dx * meters / distance;
+      position.z += dz * meters / distance;
+      if (walking.destination === stops.chair) aim(stops.chair.look, delta);
+      else aim(walking.destination.look, delta);
+      return meters;
+    }
+    walking.waypoints.shift();
+    if (!walking.waypoints.length) {
+      position.x = walking.destination.x;
+      position.z = walking.destination.z;
+      const finish = walking.reached;
+      walking = null;
+      finish?.();
+    }
+    return 0;
+  }
+
+  function moveFromKeys(delta) {
+    const forward = Number(keys.has("KeyW") || keys.has("ArrowUp")) - Number(keys.has("KeyS") || keys.has("ArrowDown"));
+    const side = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
+    yaw += (Number(keys.has("ArrowLeft")) - Number(keys.has("ArrowRight"))) * delta * 1.52;
+    if (!forward && !side) return 0;
+    const scale = delta * walkingSpeed / Math.hypot(forward, side);
+    const x = clamp(position.x + (Math.cos(yaw) * side - Math.sin(yaw) * forward) * scale, -5.93, 5.93);
+    const z = clamp(position.z - (Math.sin(yaw) * side + Math.cos(yaw) * forward) * scale, -3.55, 4.99);
+    const previousX = position.x;
+    const previousZ = position.z;
+    if (!chairBlocks(x, position.z)) position.x = x;
+    if (!chairBlocks(position.x, z)) position.z = z;
+    return Math.hypot(position.x - previousX, position.z - previousZ);
+  }
+
+  function moveChair(delta) {
+    seatMove.elapsed += delta;
+    const progress = Math.min(1, seatMove.elapsed / (reduceMotion ? .34 : .64));
+    const ease = progress ** 2 * (3 - 2 * progress);
+    position.y = THREE.MathUtils.lerp(seatMove.firstY, seated ? sittingHeight : eyeHeight, ease);
+    position.z = THREE.MathUtils.lerp(seatMove.firstZ, seated ? 2.15 : stops.chair.z, ease);
+    aim(stops.booth.look, delta);
+    if (progress === 1) {
+      const nowSeated = seatMove.seated;
+      seatMove = null;
+      if (nowSeated) {
+        inform("");
+        onSeat(queued);
+        queued = null;
+      }
+    }
+  }
+
+  function frame(time) {
+    const delta = previousTime === undefined ? 0 : Math.min((time - previousTime) / 1000, .05);
+    previousTime = time;
+    let traveled = 0;
+    if (seatMove) moveChair(delta);
+    else if (!seated) traveled = walking ? moveToStop(delta) : moveFromKeys(delta);
+    if (traveled) {
+      phase += traveled;
+      stepAt -= traveled;
+      if (stepAt <= 0) {
+        sound("step");
+        stepAt += stepDistance;
+      }
+    } else if (!walking && keys.size === 0) stepAt = Math.min(stepAt, .22);
+    bob = THREE.MathUtils.damp(bob, traveled && !reduceMotion ? Math.sin(phase * Math.PI / stepDistance) * .033 : 0, 14, delta);
+    camera.position.set(position.x, position.y + bob, position.z);
+    camera.rotation.set(pitch, yaw, bob * .12, "YXZ");
+    refreshControls();
+    render(delta);
+  }
+
+  function hitAt(x, y) {
+    camera.updateMatrixWorld();
+    raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+    return raycaster.intersectObjects(targets, false)[0]?.object.userData.action;
+  }
+
+  function actionAtPointer(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return hitAt(((event.clientX - bounds.left) / bounds.width) * 2 - 1,
+      1 - ((event.clientY - bounds.top) / bounds.height) * 2);
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    onGesture();
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0 };
+    canvas.setPointerCapture(event.pointerId);
+    canvas.style.cursor = "grabbing";
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!pointer && event.pointerType === "mouse") {
+      canvas.style.cursor = !seated && actionAtPointer(event) ? "pointer" : "grab";
+      return;
+    }
+    if (event.pointerId !== pointer?.id || seatMove) return;
+    const dx = event.clientX - pointer.x;
+    const dy = event.clientY - pointer.y;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    pointer.moved += Math.hypot(dx, dy);
+    if (pointer.moved < 5) return;
+    walking = null;
+    yaw -= dx * .0043;
+    pitch = clamp(pitch - dy * .0038, -.87, .77);
+  });
+  canvas.addEventListener("pointerup", (event) => {
+    if (event.pointerId !== pointer?.id) return;
+    const tap = pointer.moved < 7;
+    pointer = null;
+    const action = actionAtPointer(event);
+    canvas.style.cursor = action && !seated ? "pointer" : "grab";
+    if (tap && action) choose(action);
+  });
+  canvas.addEventListener("pointercancel", () => {
+    pointer = null;
+    canvas.style.cursor = "grab";
+  });
+
+  window.addEventListener("keydown", (event) => {
+    if (!active || event.metaKey || event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) return;
+    if (["Space", "Enter"].includes(event.code) && event.target !== canvas) return;
+    if (!walkKeys.has(event.code) && !["KeyE", "Space", "Enter"].includes(event.code)) return;
+    event.preventDefault();
+    if (!event.repeat) onGesture();
+    if (event.code === "KeyE" || event.code === "Space" || event.code === "Enter") {
+      if (event.repeat || seatMove) return;
+      if (seated) stand();
+      else {
+        const action = hitAt(0, 0);
+        if (action) choose(action);
+      }
+    } else if (!seated && !seatMove) {
+      walking = null;
+      keys.add(event.code);
+    }
+  });
+  window.addEventListener("keyup", (event) => keys.delete(event.code));
+  window.addEventListener("blur", () => keys.clear());
+  window.addEventListener("resize", resize);
+
+  function setActive(enabled) {
+    if (active === enabled) return;
+    active = enabled;
+    previousTime = undefined;
+    if (enabled) {
+      resize();
+      renderer.setAnimationLoop(frame);
+    } else {
+      keys.clear();
+      pointer = null;
+      walking = null;
+      renderer.setAnimationLoop(null);
+    }
+    refreshControls();
+  }
+
+  return { setActive, pick, updateDecks };
+}

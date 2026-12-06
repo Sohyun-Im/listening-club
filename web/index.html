@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crossbreed · WASABI</title>
+  <link rel="stylesheet" href="/breed.css?v=3">
+  <script type="module" src="/breed.js?v=3"></script>
+</head>
+<body>
+  <main class="workbench">
+    <header class="header">
+      <h1 class="wordmark"><span class="locus" aria-hidden="true"></span>Crossbreed</h1>
+      <a href="/directory.html">Artist directory <span aria-hidden="true">↗</span></a>
+    </header>
+    <form id="claude-connection" class="claude-connection" hidden>
+      <label for="claude-key">Claude API key</label>
+      <input id="claude-key" type="password" autocomplete="off" spellcheck="false" required>
+      <button type="submit">Connect</button>
+    </form>
+    <div class="parents" aria-label="Parent tracks">
+      <template id="parent-template">
+        <section class="parent">
+          <header class="parent-header"><h2></h2><span class="status" role="status"></span></header>
+          <div class="picker">
+            <input type="search" class="artist-search" placeholder="Find an artist" autocomplete="off">
+            <div class="suggestions" hidden></div>
+          </div>
+          <details class="traits" hidden>
+            <summary>Traits <span class="source"></span></summary>
+            <textarea rows="4" maxlength="1400"></textarea>
+            <fieldset class="cue-fields" hidden>
+              <legend>Layer cues</legend>
+              <p>One phrase per line. Each phrase must appear in the prompt.</p>
+              <div class="cue-grid"></div>
+            </fieldset>
+          </details>
+          <label class="steering" hidden><input type="checkbox"> Layer steering</label>
+          <div class="signal" aria-hidden="true"></div>
+          <div class="track-meta">
+            <button class="write-prompt" type="button" hidden>Write with Claude</button>
+            <button class="generate" type="button" disabled>Generate</button>
+            <audio controls preload="none" hidden></audio>
+          </div>
+        </section>
+      </template>
+    </div>
+    <div class="merge" aria-hidden="true"><i></i><span>×</span><i></i></div>
+    <section class="offspring" aria-labelledby="offspring-title">
+      <header class="offspring-header">
+        <div><h2 id="offspring-title">Offspring</h2><p id="lineage">Choose two artists</p></div>
+        <button id="cross" type="button" disabled>Blend</button>
+      </header>
+      <div id="waveform" class="signal" aria-hidden="true"></div>
+      <div class="offspring-meta"><span id="cross-status" class="status" role="status"></span><audio id="offspring-audio" controls preload="none" aria-label="Offspring track" hidden></audio></div>
+    </section>
+    <footer><span>WASABI</span><span>Stable Audio 3 Medium · 20 s</span></footer>
+  </main>
+</body>
+</html>
