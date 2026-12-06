@@ -4,26 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1f120d">
-  <title>Listening Club</title>
-  <link rel="stylesheet" href="styles.css?v=genre-room">
+  <title>Cocktail Listening Club</title>
+  <link rel="stylesheet" href="styles.css?v=cocktail-wall">
   <link rel="preload" as="image" href="assets/club-wall.webp">
-  <script type="module" src="club.js?v=genre-room"></script>
+  <script type="module" src="club.js?v=cocktail-wall"></script>
 </head>
 <body data-scene="room">
   <header class="topbar">
     <div class="frame masthead">
-      <a class="brand" href="#room" aria-label="Listening Club home">
+      <a class="brand" href="#room" aria-label="Cocktail Listening Club home">
         <span class="club-mark" aria-hidden="true"><span></span></span>
-        <span>Listening Club</span>
+        <span>Cocktail Listening Club</span>
       </a>
       <nav class="scene-nav" aria-label="Rooms">
         <a href="#room" aria-current="location">Room</a>
-        <a href="#wall">Record wall</a>
+        <a href="#wall">Record Wall</a>
         <a href="#booth">The booth</a>
       </nav>
-      <button class="room-switch" id="room-switch" type="button" aria-pressed="false">
-        <span class="lamp" aria-hidden="true"></span> Room sound
-      </button>
     </div>
   </header>
 
@@ -32,13 +29,13 @@
       <h1 id="room-title" class="sr-only">Listening room</h1>
       <div id="room-viewport"></div>
       <div class="room-fallback" id="room-fallback" hidden>
-        <a class="button" href="#wall">Go to the record wall</a>
+        <a class="button" href="#wall">Open Record Wall</a>
         <a class="button" href="#booth">Go to the booth</a>
       </div>
       <div class="room-panel" id="room-panel" hidden>
         <p class="room-status" id="room-status" role="status"></p>
         <div class="room-bins" id="room-bins" hidden>
-          <select id="room-bin-select" aria-label="Choose a record bin"></select>
+          <select id="room-bin-select" aria-label="Choose an inspiration category"></select>
           <div class="room-bin-flip" id="room-bin-flip" hidden>
             <button class="button" id="room-bin-previous" type="button" aria-label="Previous sleeve in bin">←</button>
             <div class="room-bin-readout" role="status">
@@ -50,7 +47,7 @@
           </div>
         </div>
         <div class="room-actions">
-          <button class="button" id="room-rack" type="button">Walk to records</button>
+          <button class="button" id="room-rack" type="button">Walk to the wall</button>
           <button class="button" id="room-booth" type="button">Walk to turntables</button>
           <button class="button cue-a" id="room-drop-a" type="button" hidden>Place on A</button>
           <button class="button cue-b" id="room-drop-b" type="button" hidden>Place on B</button>
@@ -59,8 +56,7 @@
         <p class="room-hint" id="room-hint"><span class="desktop-hint">WASD to walk · Drag to look · Click a bin</span><span class="touch-hint">Tap a bin or turntable · Drag to look</span></p>
       </div>
       <div id="room-held" class="room-held" hidden>
-        <img id="room-held-cover" alt="" hidden>
-        <span id="room-held-title"></span>
+        <span id="room-held-title" class="generated-sleeve sleeve-name"></span>
       </div>
     </section>
 
@@ -69,12 +65,12 @@
       <div class="wall-head">
         <div class="wall-heading">
           <button id="wall-back" class="button wall-back" type="button" hidden>← All bins</button>
-          <h1 id="wall-title" tabindex="-1">Record wall</h1>
+          <h1 id="wall-title" tabindex="-1">Record Wall</h1>
         </div>
         <div class="wall-controls">
           <label class="search">
             <span class="search-icon" aria-hidden="true"></span>
-            <input id="record-search" type="search" placeholder="Find an artist or record" aria-label="Find an artist or record" autocomplete="off">
+            <input id="record-search" type="search" placeholder="Find an artist" aria-label="Find an artist" autocomplete="off">
           </label>
           <label id="jump-control" class="letter-jump" hidden>
             <span>A–Z</span>
@@ -84,21 +80,21 @@
       </div>
       <div class="rack">
         <p id="wall-message" class="notice" role="status" hidden></p>
-        <div class="shelf" id="record-shelf" aria-label="Record bins"></div>
+        <div class="shelf" id="record-shelf" aria-label="Inspiration categories"></div>
         <div class="browse-rack" id="browse-rack" hidden>
           <div class="flip-stack" id="flip-stack" role="group" aria-label="Flip through the sleeves"></div>
           <div class="flip-controls">
-            <button class="icon-button" id="previous-sleeve" type="button" aria-label="Previous record">←</button>
+            <button class="icon-button" id="previous-sleeve" type="button" aria-label="Previous inspiration">←</button>
             <div class="flip-readout" role="status">
               <span id="flip-name"></span>
               <span id="flip-count"></span>
             </div>
-            <button class="icon-button" id="next-sleeve" type="button" aria-label="Next record">→</button>
+            <button class="icon-button" id="next-sleeve" type="button" aria-label="Next inspiration">→</button>
           </div>
         </div>
       </div>
       <div class="wall-foot">
-        <a href="../directory.html">WASABI index ↗</a>
+        <span>Artists are inspirations · Tracks are generated</span>
         <span id="wall-count"></span>
         <span data-session-mode>Local preview</span>
       </div>
@@ -146,16 +142,14 @@
 
   <dialog id="record-dialog" aria-labelledby="record-dialog-title">
     <form method="dialog" class="dialog-close">
-      <button class="icon-button" aria-label="Close record details">×</button>
+      <button class="icon-button" aria-label="Close inspiration details">×</button>
     </form>
     <div class="record-detail">
       <div class="art detail-art" id="detail-art"></div>
       <div class="detail-copy">
         <p class="detail-meta" id="detail-meta"></p>
         <h2 id="record-dialog-title"></h2>
-        <p id="detail-artist"></p>
         <p id="detail-audio"></p>
-        <a id="detail-credit" href="#" target="_blank" rel="noopener noreferrer" hidden>Cover source ↗</a>
       </div>
     </div>
     <div class="dialog-actions">

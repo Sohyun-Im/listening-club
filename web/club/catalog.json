@@ -2,193 +2,121 @@
   "records": [
     {
       "id": "dummy",
-      "title": "Dummy",
       "artist": "Portishead",
-      "year": 1994,
       "genre": "Electronic",
-      "cover": "assets/covers/dummy.webp",
-      "credit": "https://musicbrainz.org/release-group/48140466-cff6-3222-bd55-63c27e43190d",
       "audio": "assets/audio/dummy.mp3",
       "seconds": 20
     },
     {
       "id": "kind-of-blue",
-      "title": "Kind of Blue",
       "artist": "Miles Davis",
-      "year": 1959,
       "genre": "Jazz",
-      "cover": "assets/covers/kind-of-blue.webp",
-      "credit": "https://music.apple.com/us/album/kind-of-blue/268443092?uo=4",
       "audio": "assets/audio/kind-of-blue.mp3",
       "seconds": 20
     },
     {
       "id": "homogenic",
-      "title": "Homogenic",
       "artist": "Björk",
-      "year": 1997,
       "genre": "Electronic",
-      "cover": "assets/covers/homogenic.webp",
-      "credit": "https://musicbrainz.org/release-group/810272e0-aef1-3d85-b2d3-e512e87fc38c",
       "audio": "assets/audio/homogenic.mp3",
       "seconds": 20
     },
     {
       "id": "innervisions",
-      "title": "Innervisions",
       "artist": "Stevie Wonder",
-      "year": 1973,
       "genre": "Soul & Funk",
-      "cover": "assets/covers/innervisions.webp",
-      "credit": "https://musicbrainz.org/release-group/e626b377-74c5-3b97-8f16-8cef5e1c04ea",
       "audio": "assets/audio/innervisions.mp3",
       "seconds": 20
     },
     {
       "id": "cosmogramma",
-      "title": "Cosmogramma",
       "artist": "Flying Lotus",
-      "year": 2010,
       "genre": "Electronic",
-      "cover": "assets/covers/cosmogramma.webp",
-      "credit": "https://musicbrainz.org/release-group/ddae2c76-1433-4a9a-be05-3447bda75eee",
       "audio": "assets/audio/cosmogramma.mp3",
       "seconds": 20
     },
     {
       "id": "waltz-for-debby",
-      "title": "Waltz for Debby",
       "artist": "Bill Evans",
-      "year": 1962,
       "genre": "Jazz",
-      "cover": "assets/covers/waltz-for-debby.webp",
-      "credit": "https://music.apple.com/us/album/waltz-for-debby-original-jazz-classics-remasters-with/1440942198?uo=4",
       "audio": "assets/audio/waltz-for-debby.mp3",
       "seconds": 20
     },
     {
       "id": "head-hunters",
-      "title": "Head Hunters",
       "artist": "Herbie Hancock",
-      "year": 1973,
       "genre": "Jazz",
-      "cover": "assets/covers/head-hunters.webp",
-      "credit": "https://music.apple.com/us/album/head-hunters/158571524?uo=4",
       "audio": "assets/audio/head-hunters.mp3",
       "seconds": 8
     },
     {
       "id": "mezzanine",
-      "title": "Mezzanine",
       "artist": "Massive Attack",
-      "year": 1998,
       "genre": "Electronic",
-      "cover": "assets/covers/mezzanine.webp",
-      "credit": "https://music.apple.com/us/album/mezzanine-deluxe/1428684976?uo=4",
       "audio": null
     },
     {
       "id": "come-away-with-me",
-      "title": "Come Away With Me",
       "artist": "Norah Jones",
-      "year": 2002,
       "genre": "Jazz",
-      "cover": "assets/covers/come-away-with-me.webp",
-      "credit": "https://musicbrainz.org/release-group/6ccac9d2-22ed-33de-bd5d-f2aadcacf7f8",
       "audio": "assets/audio/come-away-with-me.mp3",
       "seconds": 20
     },
     {
       "id": "rei-momo",
-      "title": "Rei Momo",
       "artist": "David Byrne",
-      "year": 1989,
       "genre": "Pop",
-      "cover": "assets/covers/rei-momo.webp",
-      "credit": "https://musicbrainz.org/release-group/46cc3982-01c5-3beb-bc5d-92bd4fa9c5e9",
       "audio": "assets/audio/rei-momo.mp3",
       "seconds": 8
     },
     {
       "id": "music-has-the-right-to-children",
-      "title": "Music Has the Right to Children",
       "artist": "Boards of Canada",
-      "year": 1998,
       "genre": "Electronic",
-      "cover": "assets/covers/music-has-the-right-to-children.webp",
-      "credit": "https://music.apple.com/us/album/music-has-the-right-to-children/281116024?uo=4",
       "audio": null
     },
     {
       "id": "journey-in-satchidananda",
-      "title": "Journey in Satchidananda",
       "artist": "Alice Coltrane",
-      "year": 1971,
       "genre": "Jazz",
-      "cover": "assets/covers/journey-in-satchidananda.webp",
-      "credit": "https://musicbrainz.org/release-group/cf154081-2678-3778-95cf-cd31c4ea5dfe",
       "audio": null
     },
     {
       "id": "expensive-shit",
-      "title": "Expensive Shit",
       "artist": "Fela Kuti",
-      "year": 1975,
       "genre": "Soul & Funk",
-      "cover": "assets/covers/expensive-shit.webp",
-      "credit": "https://musicbrainz.org/release-group/b16d9280-f25e-3648-8a8e-1141efd55669",
       "audio": null
     },
     {
       "id": "selected-ambient-works",
-      "title": "Selected Ambient Works 85–92",
       "artist": "Aphex Twin",
-      "year": 1992,
       "genre": "Electronic",
-      "cover": "assets/covers/selected-ambient-works.webp",
-      "credit": "https://music.apple.com/us/album/selected-ambient-works-85-92/1668862636?uo=4",
       "audio": null
     },
     {
       "id": "paranoid",
-      "title": "Paranoid",
       "artist": "Black Sabbath",
-      "year": 1970,
       "genre": "Rock",
-      "cover": "assets/covers/paranoid.webp",
-      "credit": "https://musicbrainz.org/release-group/cc053745-c447-3566-8f27-bed5438c9133",
       "audio": null
     },
     {
       "id": "thank-u-next",
-      "title": "thank u, next",
       "artist": "Ariana Grande",
-      "year": 2019,
       "genre": "Pop",
-      "cover": "assets/covers/thank-u-next.webp",
-      "credit": "https://musicbrainz.org/release-group/485d3241-ef02-49a4-88df-a03eaa86d9cd",
       "audio": "assets/audio/thank-u-next.mp3",
       "seconds": 20
     },
     {
       "id": "1989",
-      "title": "1989",
       "artist": "Taylor Swift",
-      "year": 2014,
       "genre": "Pop",
-      "cover": "assets/covers/1989.webp",
-      "credit": "https://music.apple.com/us/album/1989/1440935467?uo=4",
       "audio": "assets/audio/1989.mp3",
       "seconds": 20
     },
     {
       "id": "chega-de-saudade",
-      "title": "Chega de Saudade",
       "artist": "João Gilberto",
-      "year": 1959,
       "genre": "Jazz",
-      "cover": "assets/covers/chega-de-saudade.webp",
-      "credit": "https://musicbrainz.org/release-group/9e4072b4-11c3-3fe6-be4f-4a607bbb94f9",
       "audio": null
     }
   ],

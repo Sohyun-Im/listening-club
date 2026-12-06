@@ -40,27 +40,27 @@ The projection uses the published 128-dimensional artist vectors. Graph tabs dis
 
 Database and map generation uses `PYTHONPATH=deps python3 build.py` and requires NumPy, PyArrow, UMAP, and PyNNDescent. It reads the three downloaded files in `data/`. Render WAVs, recipes, and logs land under `output/`.
 
-## Listening Club
+## Cocktail Listening Club
 
-Open [Listening Club](http://127.0.0.1:8824/club/) while the atlas server is running. The wall holds all 77,492 artists in the local WASABI release and an 18-sleeve Club picks bin. Open a bin to flip through the sleeves, jump to a letter in a genre bin, or search for an artist or one of the featured releases. The two decks play saved Stable Audio previews and continue playing as you move between the wall and the booth. Gain automation gives tracks and the lobby bed a 1.2-second handoff. The lobby returns when the last audible deck stops. The mixer uses a cached composable render for matching pairs and labels example audio for the others. The session setting shows a 3-minute opening followed by 15-minute batches. Playback loops the local clips for the configured session length.
+Open [Cocktail Listening Club](http://127.0.0.1:8824/club/) while the atlas server is running. The Record Wall lists all 77,492 artists in the local WASABI release and an 18-sleeve Club picks bin. Open a bin to flip through the sleeves, jump to a letter in a genre bin, or search by an artist's display name or source name. The two decks play saved Stable Audio previews and continue playing as you move between the wall and the booth. Deck playback fades in and out without a room soundtrack. The mixer uses a cached composable render for matching pairs and labels example audio for the others. The session setting shows a 3-minute opening followed by 15-minute batches. Playback loops the local clips for the configured session length.
 
 ### Live generation
 
 Set `ANTHROPIC_API_KEY` and `STABILITY_API_KEY` in the owner-only `.env.local` beside `server.py`, or set them in the server process environment. Restart the atlas server after editing the file. `.env.example` lists the optional settings. FFmpeg is needed to normalize generated WAVs. The current blend opener also uses the configured RunPod worker through verified SSH.
 
-Playing a cued artist requests one Claude brief and a 3-minute Stable Audio opener. The blend renders a 20-second composable seed on RunPod, then extends it to 3 minutes through Stable Audio. A 15-minute section is planned as three 5-minute segments, with a shorter final segment if needed. Each continuation supplies the last 12 seconds of the preceding render as context and publishes only the new audio. The app preloads the next segment during playback. If the provider takes longer than the current segment, the room bed can fill the wait.
+Playing a cued artist requests one Claude brief and a 3-minute Stable Audio opener. The blend renders a 20-second composable seed on RunPod, then extends it to 3 minutes through Stable Audio. A 15-minute section is planned as three 5-minute segments, with a shorter final segment if needed. Each continuation supplies the last 12 seconds of the preceding render as context and publishes only the new audio. The app preloads the next segment during playback.
 
 The queue runs up to three streams concurrently by default (`CLUB_WORKERS`). Each stream uses one segment of lookahead and only schedules more when playback begins on the ready segment. Stopping cancels local polling and future work. The upstream request may already have been submitted and charged. An active queue is tied to the local server process. Completed WAVs remain in `output/club/<session>/`.
 
 The local API exposes `GET /api/club/config`, `POST /api/club/start` with `artists` and `minutes`, `GET /api/club/status?id=…`, `POST /api/club/played` with `id` and `index`, and `POST /api/club/stop` with `id`. A ready segment includes a byte-range WAV URL.
 
-The genre bins use the first recognized artist genre from the WASABI RDF, then the published WASABI artist tag prompts. Unfiled A–Z holds the remaining artists. Run `python3 build_club_wall.py` to rebuild the bin index from the local data. Each featured sleeve links to its source, and other artists have printed-name sleeves. The room bed is an original local loop.
+The genre bins use the first recognized artist genre from the WASABI RDF, then the published WASABI artist tag prompts. Unfiled A–Z holds the remaining artists. Run `python3 build_club_wall.py` to rebuild the bin index from the local data. The 3D rack, Record Wall, and decks use original printed sleeves and playful display names. Search accepts both the display name and the source artist name, and generation uses the source artist name.
 
 ### Walkthrough
 
-The first-person room opens by default and is also available at [Room](http://127.0.0.1:8824/club/#room). Walk with WASD or tap a destination, then drag to look. The 3D rack and the close-up wall share the same WASABI genre bins and your position in each stack. Click a labeled compartment or choose its bin when you reach the rack. Flip the layered sleeves in the room, or open the same bin in the close-up to search or jump by letter. Pick up a sleeve from either view. You can set it on Deck A or B before sitting, or carry it straight to the listening chair and let the club place it. Sitting plays the cued preview with tape hiss. Footsteps follow the distance walked. The Foley and hiss are synthesized local sounds.
+The first-person room opens by default and is also available at [Room](http://127.0.0.1:8824/club/#room). Walk with WASD or tap a destination, then drag to look. The 3D rack and the Record Wall share the same WASABI genre bins and your position in each stack. Click a labeled compartment or choose its bin when you reach the rack. Flip the layered sleeves in the room, or open the same bin in the menu to search or jump by letter. Pick up a sleeve from either view. You can set it on Deck A or B before sitting, or carry it straight to the listening chair and let the club place it. Sitting plays the cued preview. Footsteps and sleeve sounds are synthesized local effects.
 
-The room uses a locally bundled Three.js 0.187.0 build. The record wall and booth remain directly accessible from their tabs.
+The room uses a locally bundled Three.js 0.187.0 build. The Record Wall and booth remain directly accessible from their tabs.
 
 ### Listening-room photographs
 

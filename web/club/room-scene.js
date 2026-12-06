@@ -1,5 +1,5 @@
 import * as THREE from "./vendor/three/three.module.js";
-import { recordFor, sleeveColor } from "./sleeve-catalog.js";
+import { recordFor, sleeveColor } from "./sleeve-catalog.js?v=stage-names";
 
 export const stops = {
   rack: { x: -1.8, z: -.30, look: [-1.8, 1.76, -4.32] },
@@ -217,7 +217,7 @@ export function makeListeningScene(viewport, catalogue) {
     box(rack, walnutTrim, [0, y, .22], [rackX + .15, .072, .47]);
     box(rack, brass, [0, y + .033, .457], [rackX + .12, .014, .023]);
   }
-  const rackTitle = new THREE.Mesh(new THREE.PlaneGeometry(1.33, .218), panelTitle("Record wall"));
+  const rackTitle = new THREE.Mesh(new THREE.PlaneGeometry(1.33, .218), panelTitle("Record Wall"));
   rackTitle.position.set(0, 3.20, .165);
   rack.add(rackTitle);
   const rackArea = box(rack, hitMaterial, [0, 1.78, .125], [rackX, 2.36, .04]);
@@ -283,7 +283,7 @@ export function makeListeningScene(viewport, catalogue) {
       layers.forEach((layer, depth) => {
         const index = indices[depth];
         const record = recordFor(bin.artists[index]);
-        const map = record.cover ? texture(record.cover) : printedSleeve(layer, record.artist);
+        const map = printedSleeve(layer, record.artist);
         layer.face.map = map;
         layer.face.emissiveMap = map;
         layer.face.needsUpdate = true;
@@ -417,11 +417,11 @@ export function makeListeningScene(viewport, catalogue) {
     states.forEach(({ record, playing }, index) => {
       const deck = decks[index];
       deck.playing = playing;
-      const cover = record?.cover ?? null;
-      if (deck.cover === cover) return;
-      deck.cover = cover;
-      deck.label.material.map = cover ? texture(cover) : null;
-      deck.label.material.color.set(cover ? "#ffffff" : index ? "#bb819f" : "#bc8358");
+      const name = record?.artist ?? null;
+      if (deck.labelName === name) return;
+      deck.labelName = name;
+      deck.label.material.map = name ? printedSleeve(deck, name) : null;
+      deck.label.material.color.set(name ? "#ffffff" : index ? "#bb819f" : "#bc8358");
       deck.label.material.needsUpdate = true;
     });
   }

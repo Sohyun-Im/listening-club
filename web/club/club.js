@@ -1,5 +1,5 @@
-import { mountWall } from "./wall.js?v=genre-room";
-import { buildSleeveCatalog, sleeveColor } from "./sleeve-catalog.js";
+import { mountWall } from "./wall.js?v=cocktail-wall";
+import { buildSleeveCatalog, sleeveColor, sleeveRecord, stageName } from "./sleeve-catalog.js?v=stage-names";
 import { LivePlayer, liveConfig } from "./live-player.js?v=1";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -11,7 +11,6 @@ const openerMinutes = 3;
 const batchMinutes = 15;
 const handoffSeconds = 1.2;
 const seekSeconds = 0.025;
-const roomLevel = 0.58;
 
 let context;
 let liveEnabled = false;
@@ -169,24 +168,12 @@ function searchKey(value) {
   return value.normalize("NFKD").replace(/\p{Mark}/gu, "").toLowerCase().trim();
 }
 
-function coverImage(record) {
-  const image = new Image();
-  image.src = record.cover;
-  image.alt = "";
-  image.decoding = "async";
-  return image;
-}
-
 function initials(name) {
   return name.split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join("").toUpperCase();
 }
 
-function paintCover(container, record) {
+function paintSleeve(container, record) {
   container.replaceChildren();
-  if (record.cover) {
-    container.append(coverImage(record));
-    return;
-  }
   const cover = document.createElement("span");
   cover.className = "generated-sleeve";
   cover.style.setProperty("--sleeve-color", sleeveColor(record.artist));
@@ -202,12 +189,10 @@ function paintBlend(container, pair) {
   art.className = "blend-art";
   for (const record of pair) {
     const half = document.createElement("div");
-    if (record.cover) half.append(coverImage(record));
-    else {
-      const marker = document.createElement("span");
-      marker.textContent = initials(record.artist);
-      half.append(marker);
-    }
+    half.style.backgroundColor = sleeveColor(record.artist);
+    const marker = document.createElement("span");
+    marker.textContent = initials(record.artist);
+    half.append(marker);
     art.append(half);
   }
   container.replaceChildren(art);
@@ -219,8 +204,6 @@ let wallView;
 let blendClips = [];
 let chosenRecord;
 let minutes = selectedMinutes();
-const room = { enabled: true, requested: false, pending: false, player: new Player(0) };
-const tape = { seated: false, pending: false, player: new Player(0) };
 let walkView;
 let loadingRoom;
 let wallFromRoom = false;
@@ -268,7 +251,6 @@ function makeDeck(label, style) {
   deck.gain.addEventListener("input", () => {
     setRange(deck.gain, Number(deck.gain.value));
     deck.player.setLevel(knobLevel(deck.gain.value));
-    syncRoom();
   });
   deck.seek.addEventListener("input", () => {
     deck.player.seek(Number(deck.seek.value));
@@ -325,7 +307,7 @@ function foley(effect) {
 }
 
 function roomGesture() {
-  wakeRoom().then(() => clip("assets/audio/club-foley.wav")).catch(() => {});
+  resumeAudio().then(() => clip("assets/audio/club-foley.wav")).catch(() => {});
 }
 
 function openWalkthrough() {
@@ -334,7 +316,7 @@ function openWalkthrough() {
     return;
   }
   if (loadingRoom || !catalogue) return;
-  loadingRoom = import("./room.js?v=genre-room").then(({ mountRoom }) => {
+  loadingRoom = import("./room.js?v=cocktail-wall").then(({ mountRoom }) => {
     walkView = mountRoom({
       viewport: byId("room-viewport"),
       catalogue,
@@ -349,14 +331,12 @@ function openWalkthrough() {
         if (record.audio) clip(record.audio).catch(() => {});
       },
       onSeat: (entry) => {
-        tape.seated = true;
+
         if (entry && decks[entry.index].record === entry.record && canPlay(decks[entry.index])) {
           foley("needle");
           playDeck(decks[entry.index], 255);
         }
-        syncRoom();
       },
-      onStand: () => { tape.seated = false; syncRoom(); },
       onGesture: roomGesture,
       sound: foley,
       availableDeck: () => {
@@ -414,13 +394,13 @@ function updateDeck(deck) {
   const { player, record } = deck;
   deck.view.dataset.state = !record ? "empty" : player.playing ? "playing" : deck.loading ? "cueing" : "idle";
   deck.title.textContent = record?.title ?? "No record cued";
-  deck.artist.textContent = record?.artistOnly ? "WASABI artist" : record?.artist ?? "";
+  deck.artist.textContent = record?.pair ? record.artist : record ? "Stable Audio · Generated track" : "";
   deck.artist.hidden = !deck.artist.textContent;
   if (deck.shown !== record) {
     deck.shown = record;
     deck.art.replaceChildren();
     if (record?.pair) paintBlend(deck.art, record.pair);
-    else if (record?.cover) deck.art.append(coverImage(record));
+    else if (record) paintSleeve(deck.art, record);
   }
 
   if (!record) deck.status.textContent = "Empty";
@@ -464,7 +444,6 @@ function assign(deck, record) {
   deck.ended = false;
   deck.player.setBuffer(null);
   updateDeck(deck);
-  syncRoom();
 }
 
 function pauseDeck(deck) {
@@ -472,62 +451,20 @@ function pauseDeck(deck) {
   updateDeck(deck);
 }
 
-function syncTape(deckIsAudible) {
-  const active = tape.seated && deckIsAudible;
-  if (tape.player.buffer) {
-    if (active) tape.player.play(seekSeconds);
-    tape.player.setLevel(active ? .16 : 0, .67);
-  } else if (active && !tape.pending) {
-    tape.pending = true;
-    clip("assets/audio/tape-hiss.wav").then((buffer) => {
-      tape.player.setBuffer(buffer);
-      syncRoom();
-    }).catch(() => {}).finally(() => { tape.pending = false; });
-  }
-}
-
-function syncRoom() {
-  const active = room.enabled && room.requested;
-  const deckIsAudible = [...decks, blend].some((deck) => deck.player.playing && deck.player.level > 0);
-  syncTape(deckIsAudible);
-  const button = byId("room-switch");
-  button.setAttribute("aria-pressed", String(active));
-  button.dataset.ducked = String(deckIsAudible);
-  if (room.player.buffer) {
-    if (active) room.player.play(seekSeconds);
-    room.player.setLevel(active && !deckIsAudible ? roomLevel : 0, handoffSeconds);
-    return;
-  }
-  if (!active) return;
-  if (!room.pending) {
-    room.pending = true;
-    clip("assets/audio/room.mp3").then((buffer) => {
-      room.player.setBuffer(buffer);
-      syncRoom();
-    }).catch(() => {
-      room.requested = false;
-      byId("room-switch").setAttribute("aria-pressed", "false");
-      announce("Room sound could not load.");
-    }).finally(() => { room.pending = false; });
-  }
-}
-
-async function wakeRoom() {
+async function resumeAudio() {
   const ctx = audioContext();
   if (ctx.state !== "running") await ctx.resume();
-  room.requested = true;
-  syncRoom();
 }
 
 async function playLiveDeck(deck) {
   const revision = deck.version;
   const record = deck.record;
   try {
-    await wakeRoom();
+    await resumeAudio();
     if (deck.version !== revision) return;
     if (deck.ended || !(deck.player instanceof LivePlayer)) {
       if (deck.player instanceof LivePlayer) deck.player.dispose();
-      const names = record.pair ? record.pair.map((source) => source.artist) : [record.artist];
+      const names = record.pair ? record.pair.map((source) => source.sourceArtist) : [record.sourceArtist];
       deck.player = new LivePlayer(audioContext(), knobLevel(deck.gain.value), names, minutes,
         ({ ended = false, error = "", waiting = false } = {}) => {
           if (deck.version !== revision) return;
@@ -540,7 +477,6 @@ async function playLiveDeck(deck) {
             else if (blend.player.playing) pauseDeck(blend);
           }
           updateDeck(deck);
-          syncRoom();
         });
     }
     deck.ended = false;
@@ -554,7 +490,6 @@ async function playLiveDeck(deck) {
       deck.error = true;
       announce(error.message);
       updateDeck(deck);
-      syncRoom();
     }
   }
 }
@@ -570,7 +505,7 @@ async function playDeck(deck, hold = 0) {
   deck.loading = !deck.player.duration;
   updateDeck(deck);
   try {
-    await wakeRoom();
+    await resumeAudio();
     if (revision !== deck.version) return;
     if (!deck.player.duration) {
       const [buffer] = await Promise.all([
@@ -592,7 +527,6 @@ async function playDeck(deck, hold = 0) {
     if (revision === deck.version) {
       deck.loading = false;
       updateDeck(deck);
-      syncRoom();
     }
   }
 }
@@ -604,12 +538,10 @@ function toggleDeck(deck) {
     deck.version++;
     deck.loading = false;
     updateDeck(deck);
-    syncRoom();
     return;
   }
   if (deck.player.playing) {
     pauseDeck(deck);
-    syncRoom();
   } else {
     playDeck(deck, 700);
   }
@@ -618,8 +550,9 @@ function toggleDeck(deck) {
 function resetBlend() {
   assign(blend, null);
   byId("blend-result").hidden = true;
-  const [a, b] = decks.map((deck) => deck.record?.artist);
-  byId("blend-button").disabled = !a || !b || (liveEnabled && a === b);
+  const [first, second] = decks.map((deck) => deck.record);
+  const [a, b] = [first?.artist, second?.artist];
+  byId("blend-button").disabled = !a || !b || (liveEnabled && first.sourceArtist === second.sourceArtist);
   byId("blend-summary").textContent = a && b ? `${a} × ${b}` : "Cue a record on each deck";
 }
 
@@ -648,22 +581,18 @@ function cue(deck, record, autoplay = true) {
   }
   announce(`${record.title} cued on ${deck.label}.`);
   if (autoplay && canPlay(deck)) playDeck(deck, 760);
-  else wakeRoom().catch(() => {});
+  else resumeAudio().catch(() => {});
 }
 
 function showRecord(record) {
   chosenRecord = record;
-  paintCover(byId("detail-art"), record);
+  paintSleeve(byId("detail-art"), record);
   byId("record-dialog-title").textContent = record.title;
-  byId("detail-meta").textContent = record.artistOnly ? (record.genre || "WASABI artist") : `${record.year} · ${record.genre}`;
-  byId("detail-artist").textContent = record.artistOnly ? "" : record.artist;
+  byId("detail-meta").textContent = record.genre || "Artist inspiration";
   byId("detail-audio").textContent = liveEnabled ? "Generate on play"
-    : record.audio ? "Saved artist-style preview" : "No saved preview";
+    : record.audio ? "Saved Stable Audio generation" : "No saved generated preview";
   byId("room-pick-up").hidden = !wallFromRoom;
   for (const button of $$("[data-cue]")) button.hidden = wallFromRoom;
-  const credit = byId("detail-credit");
-  credit.hidden = !record.credit;
-  credit.href = record.credit ?? "#";
   byId("record-dialog").showModal();
 }
 
@@ -748,20 +677,10 @@ byId("room-pick-up").addEventListener("click", () => {
   location.hash = "room";
 });
 
-document.addEventListener("click", (event) => {
-  if (event.target instanceof Element && event.target.closest("#room-switch")) return;
-  if (!room.requested) wakeRoom().catch(() => {});
-}, { capture: true, once: true });
-
-byId("room-switch").addEventListener("click", () => {
-  room.enabled = !(room.requested && room.enabled);
-  wakeRoom().catch(() => announce("Room sound could not start."));
-});
-
 byId("blend-button").addEventListener("click", () => {
   const pair = decks.map((deck) => deck.record);
   if (pair.some((record) => !record)) return;
-  const names = pair.map((record) => record.artist).sort();
+  const names = pair.map((record) => record.sourceArtist).sort();
   const match = blendClips.find((entry) => [...entry.artists].sort().every((name, index) => name === names[index]));
   const example = match ?? blendClips[0];
   if (!liveEnabled && !example) return;
@@ -769,7 +688,7 @@ byId("blend-button").addEventListener("click", () => {
     pair,
     title: pair.map((source) => source.title).join(" × "),
     artist: liveEnabled ? "Live composable blend"
-      : match ? "Saved composable render" : `Example audio · ${example.artists.join(" × ")}`,
+      : match ? "Saved generated blend" : `Example generated blend · ${example.artists.map(stageName).join(" × ")}`,
     audio: liveEnabled ? null : example.audio,
     seconds: liveEnabled ? 0 : example.seconds,
   };
@@ -784,7 +703,6 @@ setInterval(() => {
     if (deck.player.elapsed >= minutes * 60) {
       deck.ended = true;
       pauseDeck(deck);
-      syncRoom();
     } else {
       updateTime(deck);
     }
@@ -808,15 +726,15 @@ window.addEventListener("pagehide", (event) => {
 });
 
 Promise.all([json("catalog.json"), json("artist-bins.json").catch(() => null)]).then(([catalog, index]) => {
-  records = catalog.records;
+  records = catalog.records.map(sleeveRecord);
   blendClips = catalog.blends;
   assign(decks[0], records.find((record) => record.id === "dummy"));
   assign(decks[1], records.find((record) => record.id === "kind-of-blue"));
   resetBlend();
   catalogue = buildSleeveCatalog(index, records, searchKey);
-  wallView = mountWall({ catalogue, searchKey, paintCover, openSleeve: showRecord, markCues });
+  wallView = mountWall({ catalogue, searchKey, paintSleeve, openSleeve: showRecord, markCues });
   if (document.body.dataset.scene === "room") openWalkthrough();
 }).catch(() => {
-  byId("wall-message").textContent = "The record wall could not load. Refresh to try again.";
+  byId("wall-message").textContent = "The Record Wall could not load. Refresh to try again.";
   byId("wall-message").hidden = false;
 });

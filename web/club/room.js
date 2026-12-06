@@ -1,5 +1,5 @@
-import { makeListeningScene, stops, THREE } from "./room-scene.js?v=genre-room";
-import { recordFor } from "./sleeve-catalog.js";
+import { makeListeningScene, stops, THREE } from "./room-scene.js?v=cocktail-wall";
+import { recordFor, sleeveColor } from "./sleeve-catalog.js?v=stage-names";
 
 const eyeHeight = 1.67;
 const sittingHeight = 1.17;
@@ -34,7 +34,7 @@ function walkingRoute(from, destination) {
   return [destination];
 }
 
-export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onSeat, onStand, onGesture, sound, availableDeck }) {
+export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onSeat, onGesture, sound, availableDeck }) {
   const get = (id) => document.getElementById(id);
   const { camera, renderer, targets, racks, resize, render, updateDecks, updateRack } = makeListeningScene(viewport, catalogue);
   const canvas = renderer.domElement;
@@ -48,7 +48,6 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
     a: get("room-drop-a"),
     b: get("room-drop-b"),
     held: get("room-held"),
-    heldImage: get("room-held-cover"),
     heldTitle: get("room-held-title"),
     status: get("room-status"),
     bins: get("room-bins"),
@@ -106,7 +105,7 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
       Boolean(seatMove), activeRack?.bin.id, binReady, at].join();
     if (pose === lastControls) return;
     lastControls = pose;
-    controls.rack.textContent = rackNear ? "Browse records" : "Walk to records";
+    controls.rack.textContent = rackNear ? "Browse inspirations" : "Walk to the wall";
     controls.booth.textContent = boothNear ? "Open booth" : "Walk to turntables";
     controls.chair.textContent = seated ? "Stand up" : held || queued ? "Sit & listen" : "Sit in the chair";
     controls.rack.hidden = seated;
@@ -121,7 +120,7 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
     controls.flip.hidden = !binReady;
     if (binReady) {
       const record = recordFor(activeRack.bin.artists[at]);
-      controls.binName.textContent = record.artistOnly ? record.artist : `${record.artist} · ${record.title}`;
+      controls.binName.textContent = record.artist;
       controls.binPosition.textContent = `${counts.format(at + 1)} / ${counts.format(activeRack.bin.artists.length)}`;
       controls.previous.disabled = at === 0;
       controls.next.disabled = at === activeRack.bin.artists.length - 1;
@@ -157,9 +156,7 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
   function pick(record) {
     held = record;
     controls.heldTitle.textContent = record.title;
-    controls.heldImage.hidden = !record.cover;
-    if (record.cover) controls.heldImage.src = record.cover;
-    else controls.heldImage.removeAttribute("src");
+    controls.heldTitle.style.setProperty("--sleeve-color", sleeveColor(record.artist));
     inform(`${record.title} in hand`);
     sound("sleeve");
     refreshControls();
@@ -178,7 +175,6 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
 
   function stand() {
     seated = false;
-    onStand();
     seatMove = { seated: false, elapsed: 0, firstY: position.y, firstZ: position.z };
     inform("");
     refreshControls();

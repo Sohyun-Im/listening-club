@@ -6,6 +6,6 @@ To preview locally, extract the ZIP, enter the listening-club directory, and run
 
     ATLAS_PORT=8824 python3 server.py
 
-Open http://127.0.0.1:8824/club/. For live generation, copy .env.example to .env.local, restrict it with chmod 600, set your provider keys, and restart. Configure a verified RunPod host key and worker to enable live composable blend seeds. See README.md for endpoints and effects of the configuration. Static photos, covers, preview audio, fonts, and vendor sources are the copies used by the existing local prototype. Credits for featured sleeves are in web/club/catalog.json.
+Open http://127.0.0.1:8824/club/. For live generation, copy .env.example to .env.local, restrict it with chmod 600, set your provider keys, and restart. Configure a verified RunPod host key and worker to enable live composable blend seeds. See README.md for endpoints and effects of the configuration. The current room draws its sleeves in CSS and Three.js using fictional display names. Static photos, preview audio, fonts, and vendor sources come from the local prototype.
 
 The raw WASABI downloads and build dependencies are needed only to rebuild the packaged indexes.

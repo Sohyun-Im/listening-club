@@ -1,4 +1,4 @@
-import { recordFor } from "./sleeve-catalog.js";
+import { recordFor } from "./sleeve-catalog.js?v=stage-names";
 
 const counts = new Intl.NumberFormat("en");
 const neighborCount = 3;
@@ -25,7 +25,7 @@ function firstIndexByLetter(artists) {
   return [...byLetter].sort(([left], [right]) => left.localeCompare(right));
 }
 
-export function mountWall({ catalogue, searchKey, paintCover, openSleeve, markCues }) {
+export function mountWall({ catalogue, searchKey, paintSleeve, openSleeve, markCues }) {
   const byId = (id) => document.getElementById(id);
   const shelf = byId("record-shelf");
   const stack = byId("flip-stack");
@@ -60,7 +60,7 @@ export function mountWall({ catalogue, searchKey, paintCover, openSleeve, markCu
     for (const layer of [2, 1, 0]) {
       const art = makeElement("span", `art bin-layer layer-${layer}`);
       const offset = (lead + layer) % bin.artists.length;
-      paintCover(art, recordFor(bin.artists[offset]));
+      paintSleeve(art, recordFor(bin.artists[offset]));
       deck.append(art);
     }
     const info = makeElement("span", "bin-plaque");
@@ -103,7 +103,7 @@ export function mountWall({ catalogue, searchKey, paintCover, openSleeve, markCu
 
     const art = makeElement("span", "art");
     art.setAttribute("aria-hidden", "true");
-    paintCover(art, record);
+    paintSleeve(art, record);
     const cues = makeElement("span", "card-cues");
     cues.setAttribute("aria-hidden", "true");
     card.append(art, cues);
@@ -143,9 +143,9 @@ export function mountWall({ catalogue, searchKey, paintCover, openSleeve, markCu
     const starting = [];
     const containing = [];
     for (const artist of searchable) {
-      if (artist.key === query || artist.album === query) exact.push(artist);
-      else if (artist.key.startsWith(query) || artist.album?.startsWith(query)) starting.push(artist);
-      else if (artist.key.includes(query) || artist.album?.includes(query)) containing.push(artist);
+      if (artist.key === query || artist.sourceKey === query) exact.push(artist);
+      else if (artist.key.startsWith(query) || artist.sourceKey.startsWith(query)) starting.push(artist);
+      else if (artist.key.includes(query) || artist.sourceKey.includes(query)) containing.push(artist);
     }
     return exact.concat(starting, containing);
   }
@@ -158,7 +158,7 @@ export function mountWall({ catalogue, searchKey, paintCover, openSleeve, markCu
     shelf.hidden = !overview;
     back.hidden = overview;
     jumpControl.hidden = searching || !openBin || openBin.id === "club-picks";
-    title.textContent = overview ? "Record wall" : searching ? "Search results" : openBin.title;
+    title.textContent = overview ? "Record Wall" : searching ? "Search results" : openBin.title;
     byId("wall-count").textContent = overview && total !== undefined ? `${counts.format(total)} WASABI artists` : "";
 
     if (overview) {
