@@ -140,19 +140,70 @@ function cushion(parent, material, [x, y, z], [width, height, depth]) {
   return object;
 }
 
+function pleatedCurtain(material, width, length) {
+  const geometry = new THREE.PlaneGeometry(width, length, 26, 8);
+  const vertices = geometry.attributes.position;
+  for (let index = 0; index < vertices.count; index++) {
+    const y = vertices.getY(index);
+    const u = vertices.getX(index) / width + .5;
+    const fullness = .83 + .17 * (1 - (y / length + .5));
+    vertices.setX(index, vertices.getX(index) * fullness);
+    vertices.setZ(index, Math.sin(u * Math.PI * 7) * .053 + Math.sin(y * 2.4 + u * 3) * .016);
+  }
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, material);
+}
+
+function softLightTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  const gradient = ctx.createRadialGradient(64, 64, 3, 64, 64, 64);
+  gradient.addColorStop(0, "rgba(255,255,255,.88)");
+  gradient.addColorStop(.33, "rgba(255,255,255,.38)");
+  gradient.addColorStop(.65, "rgba(255,255,255,.11)");
+  gradient.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(canvas);
+}
+
+function addPlant(parent, materials, x, z) {
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(.205, .147, .32, 22), materials.pot);
+  pot.position.set(x, .16, z);
+  parent.add(pot);
+  disk(parent, materials.soil, [x, .317, z], .178, .015);
+  disk(parent, materials.stem, [x, .58, z], .013, .55);
+
+  const outline = new THREE.Shape();
+  outline.moveTo(0, 0);
+  outline.quadraticCurveTo(.162, .13, .025, .34);
+  outline.quadraticCurveTo(-.103, .207, 0, 0);
+  const geometry = new THREE.ShapeGeometry(outline);
+  for (const [height, fan, turn] of [
+    [.45, 1.25, -.05], [.49, -1.25, -.22], [.59, .88, .41], [.63, -.96, .12],
+    [.73, .62, -.32], [.77, -.63, .39], [.83, .32, .19],
+  ]) {
+    const leaf = new THREE.Mesh(geometry, fan < 0 ? materials.leaf : materials.litLeaf);
+    leaf.position.set(x, height, z);
+    leaf.rotation.set(-.19, turn, fan);
+    parent.add(leaf);
+  }
+}
+
 export function makeListeningScene(viewport, catalogue) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.32;
+  renderer.toneMappingExposure = 1.36;
   renderer.domElement.tabIndex = 0;
   renderer.domElement.setAttribute("aria-label", "First-person listening room");
   viewport.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#211411");
-  scene.fog = new THREE.FogExp2("#281815", 0.039);
+  scene.background = new THREE.Color("#211c36");
+  scene.fog = new THREE.FogExp2("#2a2441", 0.033);
   const textures = new Map();
   const loader = new THREE.TextureLoader();
   function texture(src) {
@@ -165,14 +216,14 @@ export function makeListeningScene(viewport, catalogue) {
     return textures.get(src);
   }
 
-  const walnut = standard("#724331");
-  const walnutTrim = standard("#a06a45");
-  const shadowWood = standard("#392018");
-  const brass = standard("#a77d50", { roughness: .46, metalness: .54 });
-  const black = standard("#1b161a");
-  const vinyl = standard("#2b2226", { roughness: .36, metalness: .16 });
-  const redVelvet = standard("#743c42");
-  const pinkVelvet = standard("#8a4954");
+  const walnut = standard("#714659");
+  const walnutTrim = standard("#a56c78");
+  const shadowWood = standard("#372945");
+  const brass = standard("#bb9274", { roughness: .47, metalness: .46 });
+  const black = standard("#231c38");
+  const vinyl = standard("#352743", { roughness: .36, metalness: .16 });
+  const redVelvet = standard("#87485d");
+  const pinkVelvet = standard("#aa5e73");
   const targets = [];
   const hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
 
@@ -182,20 +233,27 @@ export function makeListeningScene(viewport, catalogue) {
     return object;
   }
 
-  const wallMap = texture("assets/club-wall.webp");
-  wallMap.repeat.set(.72, .86);
-  wallMap.offset.set(.14, .08);
-  const wallMaterial = standard("#a18a76", { map: wallMap, roughness: .89 });
-  const cabinetWood = standard("#bd9c80", { map: wallMap, roughness: .8 });
+  const wallMap = texture("assets/anime-wall.webp");
+  wallMap.repeat.set(.62, .86);
+  wallMap.offset.set(.19, .08);
+  const wallMaterial = standard("#ddd3e9", { map: wallMap, roughness: .9 });
+  const cabinetWood = standard("#e4bdad", { map: wallMap, roughness: .8 });
   const floorMap = floorGrain();
   floorMap.repeat.set(2.4, 2);
-  const floor = standard("#a79082", { map: floorMap });
+  const floor = standard("#bd99aa", { map: floorMap });
   box(scene, floor, [0, -.06, .15], [13.2, .12, 10.7]);
   box(scene, wallMaterial, [0, 1.85, -5.02], [13.2, 3.7, .12]);
   box(scene, shadowWood, [-6.62, 1.85, .15], [.14, 3.7, 10.7]);
   box(scene, shadowWood, [6.62, 1.85, .15], [.14, 3.7, 10.7]);
   box(scene, shadowWood, [0, 1.85, 5.53], [13.2, 3.7, .14]);
-  box(scene, standard("#483229"), [0, 3.75, .15], [13.25, .1, 10.7]);
+  const ceilingMap = texture("assets/anime-ceiling.webp");
+  const ceilingMaterial = standard("#b6a4c2", {
+    map: ceilingMap,
+    emissive: "#6b526b",
+    emissiveMap: ceilingMap,
+    emissiveIntensity: .52,
+  });
+  box(scene, ceilingMaterial, [0, 3.75, .15], [13.25, .1, 10.7]);
   for (const side of [-1, 1]) {
     for (let strip = 0; strip < 19; strip++) {
       box(scene, strip % 2 ? cabinetWood : shadowWood, [side * 6.49, 1.85, -4.66 + strip * .53], [.19, 3.7, .46]);
@@ -301,8 +359,37 @@ export function makeListeningScene(viewport, catalogue) {
     box(scene, cabinetWood, [x, .57, -3.625], [1.69, .64, .06]);
     box(scene, brass, [x, .80, -3.58], [.28, .02, .025]);
   }
-  const boothTitle = new THREE.Mesh(new THREE.PlaneGeometry(1.36, .225), panelTitle("Turntables"));
-  boothTitle.position.set(3.47, 2.20, -4.81);
+  const windowX = 3.43;
+  const windowY = 2.61;
+  const windowWidth = 3.32;
+  const windowHeight = 1.66;
+  box(scene, shadowWood, [windowX, windowY, -4.865], [windowWidth + .14, windowHeight + .13, .13]);
+  const cityWindow = new THREE.Mesh(new THREE.PlaneGeometry(windowWidth, windowHeight),
+    new THREE.MeshBasicMaterial({ map: texture("assets/anime-skyline.webp"), toneMapped: false }));
+  cityWindow.position.set(windowX, windowY, -4.79);
+  scene.add(cityWindow);
+  for (const x of [windowX - windowWidth / 2, windowX, windowX + windowWidth / 2]) {
+    box(scene, shadowWood, [x, windowY, -4.74], [.067, windowHeight + .04, .11]);
+  }
+  for (const y of [windowY - windowHeight / 2, windowY + windowHeight / 2]) {
+    box(scene, walnutTrim, [windowX, y, -4.74], [windowWidth + .12, .071, .14]);
+  }
+
+  const curtainMaterial = standard("#ead5e8", {
+    map: texture("assets/anime-curtain.webp"),
+    roughness: 1,
+    side: THREE.DoubleSide,
+  });
+  const curtainRod = disk(scene, brass, [windowX, 3.49, -4.68], .021, windowWidth + .92);
+  curtainRod.rotation.z = Math.PI / 2;
+  for (const [x, width] of [[1.66, .55], [5.20, .62]]) {
+    const curtain = pleatedCurtain(curtainMaterial, width, 2.79);
+    curtain.position.set(x, 2.07, -4.61);
+    scene.add(curtain);
+  }
+
+  const boothTitle = new THREE.Mesh(new THREE.PlaneGeometry(1.19, .194), panelTitle("Turntables"));
+  boothTitle.position.set(3.47, 1.53, -4.8);
   scene.add(boothTitle);
 
   const decks = [];
@@ -341,6 +428,15 @@ export function makeListeningScene(viewport, catalogue) {
   for (const z of [-4.25, -4.08, -3.91]) disk(scene, brass, [3.47, 1.239, z], .042, .041);
   for (const x of [3.38, 3.56]) box(scene, brass, [x, 1.244, -3.76], [.04, .035, .106]);
 
+  const meterGlass = standard("#fcb773", { emissive: "#ff8e3e", emissiveIntensity: .48 });
+  box(scene, black, [3.47, .958, -3.492], [1.16, .149, .12]);
+  for (const x of [3.25, 3.69]) {
+    box(scene, meterGlass, [x, .973, -3.425], [.292, .064, .015]);
+    box(scene, walnut, [x - .034, .969, -3.414], [.132, .007, .006]).rotation.z = .13;
+  }
+  const receiverKnob = disk(scene, brass, [3.47, .951, -3.416], .036, .024);
+  receiverKnob.rotation.x = Math.PI / 2;
+
   for (const x of [-5.55, 5.91]) {
     box(scene, cabinetWood, [x, .85, -4.52], [.66, 1.68, .62]);
     box(scene, black, [x, .88, -4.183], [.57, 1.53, .06]);
@@ -355,7 +451,14 @@ export function makeListeningScene(viewport, catalogue) {
   const chair = new THREE.Group();
   chair.position.set(stops.chair.x, 0, 2.30);
   scene.add(chair);
-  box(scene, standard("#532f3c"), [stops.chair.x, .013, 1.98], [2.80, .027, 2.53]);
+  const rugMaterial = standard("#edcedb", {
+    map: texture("assets/anime-rug.webp"),
+    roughness: 1,
+  });
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(3.30, 2.475), rugMaterial);
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.set(stops.chair.x + .34, .016, 1.83);
+  scene.add(rug);
   for (const x of [-.53, .53]) {
     for (const z of [-.44, .44]) box(chair, walnut, [x, .13, z], [.095, .25, .095]);
     interact(cushion(chair, redVelvet, [x, .58, 0], [.195, .35, 1.03]), { type: "chair" });
@@ -366,6 +469,29 @@ export function makeListeningScene(viewport, catalogue) {
   back.rotation.x = -.14;
   interact(back, { type: "chair" });
 
+  const tableX = 3.87;
+  const tableZ = .42;
+  disk(scene, black, [tableX, .029, tableZ], .225, .048);
+  disk(scene, walnut, [tableX, .27, tableZ], .056, .48);
+  disk(scene, cabinetWood, [tableX, .53, tableZ], .34, .054);
+  const ceramic = standard("#ebccb7", { roughness: .55 });
+  disk(scene, ceramic, [tableX -.055, .573, tableZ + .056], .094, .018);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(.064, .047, .105, 28), ceramic);
+  cup.position.set(tableX -.055, .629, tableZ + .056);
+  scene.add(cup);
+  disk(scene, standard("#824e4b"), [tableX -.055, .683, tableZ + .056], .048, .006);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(.030, .008, 8, 24), ceramic);
+  handle.position.set(tableX + .011, .632, tableZ + .056);
+  scene.add(handle);
+
+  addPlant(scene, {
+    pot: standard("#915c66"),
+    soil: shadowWood,
+    stem: standard("#667960"),
+    leaf: standard("#527d78", { side: THREE.DoubleSide }),
+    litLeaf: standard("#82a381", { side: THREE.DoubleSide }),
+  }, 5.82, -2.15);
+
   const stand = [4.04, 2.34];
   disk(scene, brass, [stand[0], .04, stand[1]], .21, .06);
   disk(scene, brass, [stand[0], .89, stand[1]], .025, 1.69);
@@ -375,32 +501,60 @@ export function makeListeningScene(viewport, catalogue) {
   );
   shade.position.set(stand[0], 1.75, stand[1]);
   scene.add(shade);
-  const lamp = new THREE.PointLight("#f3a66b", 9, 5.7, 2);
+  const lamp = new THREE.PointLight("#ffb77b", 11, 5.7, 2);
   lamp.position.set(stand[0], 1.57, stand[1]);
   scene.add(lamp);
 
-  const ambient = new THREE.HemisphereLight("#ffe5c1", "#3c2232", .94);
+  const ambient = new THREE.HemisphereLight("#bbc9fb", "#57405f", 1.32);
   scene.add(ambient);
-  const fill = new THREE.DirectionalLight("#dbc0b2", .47);
+  const fill = new THREE.DirectionalLight("#b0b1f1", .62);
   fill.position.set(-1.65, -.8, 5.2);
   scene.add(fill);
-  const ceilingStrip = standard("#5f3a2d", { roughness: .58 });
+  const ceilingStrip = standard("#5d405a", { roughness: .67 });
   for (const x of [-4.1, 0, 4.1]) {
     box(scene, ceilingStrip, [x, 3.63, .2], [.14, .10, 9.4]);
   }
+  const glowTexture = softLightTexture();
+  const shadeMaterial = standard("#e6a16b", {
+    side: THREE.DoubleSide,
+    emissive: "#ff9a4f",
+    emissiveIntensity: .39,
+  });
+  const bulbMaterial = new THREE.MeshBasicMaterial({ color: "#fff1be", toneMapped: false });
   for (const [x, color, intensity, aim] of [
-    [-4.2, "#ffbe7f", 32, -3.2], [-.5, "#ffd4a2", 28, -.55], [3.55, "#ffc096", 27, 3.47],
+    [-4.2, "#ffba85", 31, -3.2], [-.5, "#ffd1ae", 26, -.55], [3.55, "#fbb092", 24, 3.47],
   ]) {
     const fixture = new THREE.SpotLight(color, intensity, 9, .63, .79, 2);
-    fixture.position.set(x, 3.47, -2.40);
+    fixture.position.set(x, 3.27, -2.40);
     fixture.target.position.set(aim, 1.57, -4.65);
     scene.add(fixture, fixture.target);
-    box(scene, brass, [x, 3.63, -2.40], [.17, .16, .17]);
+
+    disk(scene, brass, [x, 3.51, -2.40], .014, .36);
+    const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(.087, .245, .175, 28, 1, true), shadeMaterial);
+    lampShade.position.set(x, 3.25, -2.4);
+    scene.add(lampShade);
+    disk(scene, bulbMaterial, [x, 3.166, -2.4], .153, .018);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture, color, opacity: .38, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    halo.position.set(x, 3.16, -2.37);
+    halo.scale.set(.84, .78, 1);
+    scene.add(halo);
   }
-  const accent = new THREE.PointLight("#d868b5", 10, 5.3, 2);
-  accent.position.set(5.23, 1.95, -4.48);
-  scene.add(accent);
-  box(scene, new THREE.MeshBasicMaterial({ color: "#ed84cd" }), [5.28, 2.03, -4.75], [.022, .96, .028]);
+
+  const readingLight = new THREE.Mesh(new THREE.PlaneGeometry(3.12, 2.62), new THREE.MeshBasicMaterial({
+    map: glowTexture, color: "#ffc084", transparent: true, opacity: .27,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  readingLight.rotation.x = -Math.PI / 2;
+  readingLight.position.set(3.47, .021, 1.91);
+  scene.add(readingLight);
+  const windowLight = new THREE.PointLight("#95bbff", 12, 6.2, 2);
+  windowLight.position.set(3.87, 2.55, -3.96);
+  const roseLight = new THREE.PointLight("#d580bf", 7, 5.3, 2);
+  roseLight.position.set(5.18, 1.96, -4.48);
+  scene.add(windowLight, roseLight);
 
   const camera = new THREE.PerspectiveCamera(53, 1, .045, 45);
   camera.rotation.order = "YXZ";

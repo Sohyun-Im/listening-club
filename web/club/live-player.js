@@ -1,3 +1,21 @@
+export const TRACK_FADE_SECONDS = 4;
+
+export function fadeGain(param, destination, time, seconds) {
+  const origin = param.value;
+  if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(time);
+  else param.cancelScheduledValues(time);
+  param.setValueAtTime(seconds ? origin : destination, time);
+  if (!seconds) return;
+  // Sine and cosine gain curves keep the center of a crossfade from dipping.
+  for (let step = 1; step <= 12; step++) {
+    const progress = step / 12;
+    const mix = Math.sin(progress * Math.PI / 2) ** 2;
+    const gain = Math.sqrt(origin ** 2 * (1 - mix) + destination ** 2 * mix);
+    param.linearRampToValueAtTime(gain, time + seconds * progress);
+  }
+}
+
+
 async function request(action, payload) {
   const options = { cache: "no-store" };
   if (payload) {
@@ -14,7 +32,7 @@ async function request(action, payload) {
 export const liveConfig = () => request("config");
 
 export class LivePlayer {
-  constructor(context, level, artists, minutes, update) {
+  constructor(context, output, level, artists, minutes, update) {
     this.ctx = context;
     this.level = level;
     this.artists = artists;
@@ -24,11 +42,15 @@ export class LivePlayer {
     this.previousSeconds = 0;
     this.gain = context.createGain();
     this.gain.gain.value = level;
-    this.gain.connect(context.destination);
+    this.gain.connect(output);
+    this.envelope = context.createGain();
+    this.envelope.gain.value = 0;
+    this.envelope.connect(this.gain);
+    this.needsFadeIn = true;
   }
 
   get duration() { return this.current?.segment.seconds || 0; }
-  get playing() { return Boolean(this.current && !this.current.media.paused && !this.current.media.ended); }
+  get playing() { return Boolean(this.wanted && this.current && !this.current.media.paused && !this.current.media.ended); }
   get position() { return this.current?.media.currentTime || 0; }
   get elapsed() { return this.previousSeconds + this.position; }
 
@@ -44,7 +66,7 @@ export class LivePlayer {
     media.preload = "auto";
     media.src = segment.url;
     const node = this.ctx.createMediaElementSource(media);
-    node.connect(this.gain);
+    node.connect(this.envelope);
     return { media, node, segment };
   }
 
@@ -59,9 +81,9 @@ export class LivePlayer {
   async getSegment(index, active) {
     while (!this.disposed && active()) {
       const state = await request("status?id=" + encodeURIComponent(this.id));
-      if (state.state === "error") throw new Error(state.error || "Unable to generate the next segment.");
       if (state.state === "stopped") return null;
       if (state.segments[index]) return state.segments[index];
+      if (state.state === "error") throw new Error(state.error || "Unable to generate the next segment.");
       await new Promise((resolve) => setTimeout(resolve, 1400));
     }
     return null;
@@ -69,6 +91,7 @@ export class LivePlayer {
 
   async play() {
     this.wanted = true;
+    clearTimeout(this.pauseTimer);
     if (this.current && !this.current.media.ended) {
       await this.startCurrent();
       return;
@@ -93,16 +116,19 @@ export class LivePlayer {
     const segment = next?.segment ?? await this.getSegment(this.index, () => this.wanted);
     if (!segment || !this.wanted || this.disposed) return;
     this.release(this.current);
-    this.current = next || this.attach(segment);
+    const slot = next || this.attach(segment);
+    this.current = slot;
     this.prefetched = null;
-    this.current.media.onended = () => {
-      this.previousSeconds += this.duration;
+    slot.media.onended = () => {
+      if (this.current !== slot) return;
+      this.previousSeconds += segment.seconds;
       this.index++;
-      this.release(this.current);
       this.current = null;
+      this.release(slot);
       if (this.index === this.total) {
         this.update({ ended: true });
       } else if (this.wanted) {
+        if (!this.prefetched) this.needsFadeIn = true;
         this.update({ waiting: true });
         this.play().catch((error) => this.update({ error: error.message }));
       }
@@ -113,7 +139,11 @@ export class LivePlayer {
   async startCurrent() {
     const slot = this.current;
     await slot.media.play();
-    if (this.disposed || slot !== this.current) return;
+    if (this.disposed || slot !== this.current || !this.wanted) return;
+    if (this.needsFadeIn) {
+      fadeGain(this.envelope.gain, 1, this.ctx.currentTime, TRACK_FADE_SECONDS);
+      this.needsFadeIn = false;
+    }
     this.update();
     if (slot.acknowledged) return;
     slot.acknowledged = true;
@@ -129,9 +159,18 @@ export class LivePlayer {
     if (segment && this.index === index && !this.disposed) this.prefetched = this.attach(segment);
   }
 
-  pause() {
+  pause(seconds = 0) {
     this.wanted = false;
-    this.current?.media.pause();
+    this.needsFadeIn = true;
+    clearTimeout(this.pauseTimer);
+    const slot = this.current;
+    if (!slot) return;
+    fadeGain(this.envelope.gain, 0, this.ctx.currentTime, seconds);
+    if (!seconds || slot.media.paused) {
+      slot.media.pause();
+      return;
+    }
+    this.pauseTimer = setTimeout(() => slot.media.pause(), seconds * 1000);
   }
 
   seek(seconds) {
@@ -144,6 +183,7 @@ export class LivePlayer {
     this.release(this.current);
     this.release(this.prefetched);
     this.current = this.prefetched = null;
+    this.envelope.disconnect();
     this.gain.disconnect();
     if (this.id) request("stop", { id: this.id }).catch(() => {});
   }

@@ -1,0 +1,203 @@
+{
+  "sampler": "pingpong",
+  "steps": 8,
+  "seconds": 20,
+  "conditions": {
+    "01-miles-regular": {
+      "kind": "parent",
+      "artists": [
+        "Miles Davis"
+      ],
+      "prompts": [
+        "TrackType: Music. An original instrumental jazz track in the style of Miles Davis."
+      ],
+      "seed": 271828
+    },
+    "02-miles-enhanced": {
+      "kind": "parent",
+      "artists": [
+        "Miles Davis"
+      ],
+      "prompts": [
+        "TrackType: Music. Instrumental modal jazz, late 1950s small-group studio session. A foreground muted trumpet enters after a spacious piano and bass introduction, playing sparse, lyrical phrases with long pauses, while a tenor saxophone and alto saxophone answer in turn. Behind them, an upright walking bass, light brushed ride cymbal and soft comping piano keep an unhurried medium swing. Static modal harmony with few chord changes, relaxed, introspective, hushed mood, warm natural room sound with gentle tape softness."
+      ],
+      "seed": 271828,
+      "steering": {
+        "odds": 4,
+        "cues": {
+          "instruments": {
+            "blocks": [
+              11,
+              12,
+              13
+            ],
+            "phrases": [
+              "foreground muted trumpet",
+              "upright walking bass"
+            ]
+          },
+          "rhythm": {
+            "blocks": [
+              9,
+              10,
+              11
+            ],
+            "phrases": [
+              "unhurried medium swing"
+            ]
+          },
+          "harmony": {
+            "blocks": [
+              12,
+              13,
+              14
+            ],
+            "phrases": [
+              "Static modal harmony"
+            ]
+          },
+          "mood": {
+            "blocks": [
+              12,
+              13,
+              14
+            ],
+            "phrases": [
+              "relaxed, introspective"
+            ]
+          },
+          "texture": {
+            "blocks": [
+              20,
+              21,
+              22
+            ],
+            "phrases": [
+              "warm natural room sound"
+            ]
+          },
+          "era": {
+            "blocks": [
+              15,
+              16,
+              17
+            ],
+            "phrases": [
+              "late 1950s"
+            ]
+          }
+        }
+      }
+    },
+    "03-portishead-regular": {
+      "kind": "parent",
+      "artists": [
+        "Portishead"
+      ],
+      "prompts": [
+        "TrackType: Music. An original trip-hop track in the style of Portishead."
+      ],
+      "seed": 271828
+    },
+    "04-portishead-enhanced": {
+      "kind": "parent",
+      "artists": [
+        "Portishead"
+      ],
+      "prompts": [
+        "TrackType: Music. Smoky trip hop at a slow, unhurried tempo. A close, breathy female vocal enters over a dusty breakbeat with a heavy, dry snare and a deep round sub bass. A crackling vinyl sample loop and a thin, wavering theremin-like synth line drift behind, with sparse minor-key chords and a lonely guitar echo. Mood is melancholic, noir and cinematic, with tape hiss and a moody, 1990s late-night atmosphere."
+      ],
+      "seed": 271828,
+      "steering": {
+        "odds": 4,
+        "cues": {
+          "instruments": {
+            "blocks": [
+              11,
+              12,
+              13
+            ],
+            "phrases": [
+              "close, breathy female vocal",
+              "deep round sub bass"
+            ]
+          },
+          "rhythm": {
+            "blocks": [
+              9,
+              10,
+              11
+            ],
+            "phrases": [
+              "dusty breakbeat"
+            ]
+          },
+          "harmony": {
+            "blocks": [
+              12,
+              13,
+              14
+            ],
+            "phrases": [
+              "sparse minor-key chords"
+            ]
+          },
+          "mood": {
+            "blocks": [
+              12,
+              13,
+              14
+            ],
+            "phrases": [
+              "melancholic, noir and cinematic"
+            ]
+          },
+          "texture": {
+            "blocks": [
+              20,
+              21,
+              22
+            ],
+            "phrases": [
+              "crackling vinyl sample loop",
+              "tape hiss"
+            ]
+          },
+          "era": {
+            "blocks": [
+              15,
+              16,
+              17
+            ],
+            "phrases": [
+              "1990s"
+            ]
+          }
+        }
+      }
+    },
+    "05-ordinary-mixed-prompt": {
+      "kind": "parent",
+      "artists": [
+        "Miles Davis",
+        "Portishead"
+      ],
+      "prompts": [
+        "TrackType: Music. Instrumental modal jazz, late 1950s small-group studio session. A foreground muted trumpet enters after a spacious piano and bass introduction, playing sparse, lyrical phrases with long pauses, while a tenor saxophone and alto saxophone answer in turn. Behind them, an upright walking bass, light brushed ride cymbal and soft comping piano keep an unhurried medium swing. Static modal harmony with few chord changes, relaxed, introspective, hushed mood, warm natural room sound with gentle tape softness. Smoky trip hop at a slow, unhurried tempo. A close, breathy female vocal enters over a dusty breakbeat with a heavy, dry snare and a deep round sub bass. A crackling vinyl sample loop and a thin, wavering theremin-like synth line drift behind, with sparse minor-key chords and a lonely guitar echo. Mood is melancholic, noir and cinematic, with tape hiss and a moody, 1990s late-night atmosphere."
+      ],
+      "seed": 271828
+    },
+    "06-composable-blend": {
+      "kind": "cross",
+      "artists": [
+        "Miles Davis",
+        "Portishead"
+      ],
+      "prompts": [
+        "TrackType: Music. Instrumental modal jazz, late 1950s small-group studio session. A foreground muted trumpet enters after a spacious piano and bass introduction, playing sparse, lyrical phrases with long pauses, while a tenor saxophone and alto saxophone answer in turn. Behind them, an upright walking bass, light brushed ride cymbal and soft comping piano keep an unhurried medium swing. Static modal harmony with few chord changes, relaxed, introspective, hushed mood, warm natural room sound with gentle tape softness.",
+        "TrackType: Music. Smoky trip hop at a slow, unhurried tempo. A close, breathy female vocal enters over a dusty breakbeat with a heavy, dry snare and a deep round sub bass. A crackling vinyl sample loop and a thin, wavering theremin-like synth line drift behind, with sparse minor-key chords and a lonely guitar echo. Mood is melancholic, noir and cinematic, with tape hiss and a moody, 1990s late-night atmosphere."
+      ],
+      "seed": 271828
+    }
+  }
+}

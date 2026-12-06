@@ -171,7 +171,7 @@ def enqueue_breeding(data):
             waveform = breed.render(folder, recipe)
             status(folder, state="done", peaks=waveform, steered=bool(recipe.get("steering")))
         except subprocess.TimeoutExpired:
-            status(folder, state="error", error="RunPod did not finish in 10 minutes.")
+            status(folder, state="error", error="The Medium renderer did not finish in 10 minutes.")
         except Exception as error:
             status(folder, state="error", error=str(error))
 
@@ -270,8 +270,8 @@ class Server(SimpleHTTPRequestHandler):
             elif parsed.path == "/api/club/status":
                 self.send_json(CLUB.get(parse_qs(parsed.query).get("id", [""])[0]))
             elif parsed.path.startswith("/club-audio/"):
-                match = re.fullmatch(r"/club-audio/([a-f0-9]{24})/(\d{1,3})\.wav", parsed.path)
-                path = CLUB.audio_file(match[1], int(match[2])) if match else None
+                match = re.fullmatch(r"/club-audio/([a-f0-9]{24})/(seed|\d{1,3})\.wav", parsed.path)
+                path = CLUB.audio_file(match[1], "seed" if match[2] == "seed" else int(match[2])) if match else None
                 if path is None:
                     self.send_error(404)
                 else:

@@ -13,12 +13,16 @@ import textwrap
 import mlx.core as mx
 import numpy as np
 from models.defs import dit_mlx_medium as medium
-from rescore_probe import (
-    DTYPE, T5Gemma, apply_prompt_padding, load_conditioner_from_npz,
-    patched_decode, runtime, sample,
+from models.defs.sa3_pipeline import (
+    apply_prompt_padding, build_pingpong_schedule, load_conditioner_from_npz,
+    patched_decode, sample_flow_pingpong,
 )
+from models.defs.t5gemma_mlx import T5Gemma
+from scripts import sa3_mlx as runtime
 
-ROOT = Path(os.environ.get("ATLAS_REMOTE_MODEL_DIR", "/workspace/sa3/genre_harmony_medium"))
+ROOT = Path(os.environ.get("ATLAS_MODEL_ROOT") or
+            os.environ.get("ATLAS_REMOTE_MODEL_DIR", "/workspace/sa3/genre_harmony_medium"))
+DTYPE = mx.float16
 SECONDS = 20
 
 
@@ -87,9 +91,25 @@ def generate(recipe, output):
 
     def checkpoint(relative, *_args, **_kwargs):
         path = Path(relative)
+        local_data = os.environ.get("ATLAS_LOCAL_MODEL_DATA")
+        if local_data:
+            original = ROOT / path
+            if original.is_file() and original.stat().st_size:
+                return original
+            fallback = Path(local_data) / path.name
+            if fallback.is_file() and fallback.stat().st_size:
+                return fallback
+            raise FileNotFoundError(f"Local Medium checkpoint missing: {path.name}")
         if path.name in {"dit_medium_f16.npz", "same_l_decoder_f32.npz"}:
-            return ROOT / "models" / path.name
-        return ROOT / path
+            original = ROOT / "models" / path.name
+        else:
+            original = ROOT / path
+        cached = Path("/root/sa3-club-weight-cache") / path.name
+        if cached.is_file():
+            source_stat, cache_stat = original.stat(), cached.stat()
+            if (source_stat.st_size, source_stat.st_mtime) == (cache_stat.st_size, cache_stat.st_mtime):
+                return cached
+        return original
 
     runtime.ensure_local = checkpoint
     encoder = T5Gemma.from_npz(str(checkpoint("models/mlx/t5gemma_f16.npz")))
@@ -114,9 +134,13 @@ def generate(recipe, output):
         )
         return (parent_a + parent_b - empty).astype(x.dtype)
 
+    denoiser = compose if is_cross else model
+    start = mx.random.normal((1, 256, slots), dtype=DTYPE, key=mx.random.key(recipe["seed"]))
+    schedule = build_pingpong_schedule(8, sigma_max=1, use_logsnr_shift=True)
     with route_attention(model, tokenizer, prompts[0], recipe.get("steering")):
-        latent = sample(compose if is_cross else model, contexts[:1], seconds, recipe["seed"], slots, 1)
-        mx.eval(latent)
+        latent = sample_flow_pingpong(
+            lambda x, t: denoiser(x, t, contexts[:1], seconds), start, schedule, seed=recipe["seed"] + 1,
+        )
     del model
     mx.clear_cache()
     decoder, chunked, _ = runtime.load_decoder("same-l", mx.float32)

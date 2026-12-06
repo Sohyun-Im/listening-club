@@ -1,2 +1,11 @@
 .env
 .env.local
+__pycache__/
+*.pyc
+.DS_Store
+/data/
+/deps/
+/model-cache/
+/output/
+*.log
+*.err

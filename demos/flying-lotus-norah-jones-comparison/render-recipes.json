@@ -1,0 +1,203 @@
+{
+  "sampler": "pingpong",
+  "steps": 8,
+  "seconds": 20,
+  "conditions": {
+    "01-flying-lotus-regular": {
+      "kind": "parent",
+      "artists": [
+        "Flying Lotus"
+      ],
+      "prompts": [
+        "TrackType: Music. An original experimental electronic beat track in the style of Flying Lotus."
+      ],
+      "seed": 271828
+    },
+    "02-flying-lotus-enhanced": {
+      "kind": "parent",
+      "artists": [
+        "Flying Lotus"
+      ],
+      "prompts": [
+        "TrackType: Music. Instrumental beat-driven piece with a foreground warped analog synth lead entering after four bars, playing slippery, bending phrases over a deep sub bass. Drums are a loose, off-grid kick and snare with stuttering glitch hi-hats and chopped percussion. Hazy, jazz-tinged electric piano chords drift underneath with ambient pads. Dreamy, introspective, downtempo mood, with tape-saturated lo-fi texture and a 2000s Los Angeles beat scene feel."
+      ],
+      "seed": 271828,
+      "steering": {
+        "odds": 4,
+        "cues": {
+          "instruments": {
+            "blocks": [
+              11,
+              12,
+              13
+            ],
+            "phrases": [
+              "foreground warped analog synth lead",
+              "deep sub bass"
+            ]
+          },
+          "rhythm": {
+            "blocks": [
+              9,
+              10,
+              11
+            ],
+            "phrases": [
+              "loose, off-grid kick and snare",
+              "stuttering glitch hi-hats"
+            ]
+          },
+          "harmony": {
+            "blocks": [
+              12,
+              13,
+              14
+            ],
+            "phrases": [
+              "jazz-tinged electric piano chords"
+            ]
+          },
+          "mood": {
+            "blocks": [
+              12,
+              13,
+              14
+            ],
+            "phrases": [
+              "Dreamy, introspective, downtempo mood"
+            ]
+          },
+          "texture": {
+            "blocks": [
+              20,
+              21,
+              22
+            ],
+            "phrases": [
+              "tape-saturated lo-fi texture"
+            ]
+          },
+          "era": {
+            "blocks": [
+              15,
+              16,
+              17
+            ],
+            "phrases": [
+              "2000s Los Angeles beat scene"
+            ]
+          }
+        }
+      }
+    },
+    "03-norah-jones-regular": {
+      "kind": "parent",
+      "artists": [
+        "Norah Jones"
+      ],
+      "prompts": [
+        "TrackType: Music. An original vocal jazz track in the style of Norah Jones."
+      ],
+      "seed": 271828
+    },
+    "04-norah-jones-enhanced": {
+      "kind": "parent",
+      "artists": [
+        "Norah Jones"
+      ],
+      "prompts": [
+        "TrackType: Music. Intimate vocal jazz-pop ballad led by a foreground warm female vocal, soft and breathy, entering after a short intro. Behind it, a gently rolling felt-touch piano plays sparse chords, with upright bass and brushed drums in an unhurried slow swing. Mellow major-seventh and minor-ninth harmony, relaxed and tender, late-night calm. Close, dry, warm studio recording with a subtle room ambience, early 2000s feel."
+      ],
+      "seed": 271828,
+      "steering": {
+        "odds": 4,
+        "cues": {
+          "instruments": {
+            "blocks": [
+              11,
+              12,
+              13
+            ],
+            "phrases": [
+              "foreground warm female vocal",
+              "felt-touch piano"
+            ]
+          },
+          "rhythm": {
+            "blocks": [
+              9,
+              10,
+              11
+            ],
+            "phrases": [
+              "unhurried slow swing"
+            ]
+          },
+          "harmony": {
+            "blocks": [
+              12,
+              13,
+              14
+            ],
+            "phrases": [
+              "major-seventh and minor-ninth harmony"
+            ]
+          },
+          "mood": {
+            "blocks": [
+              12,
+              13,
+              14
+            ],
+            "phrases": [
+              "late-night calm"
+            ]
+          },
+          "texture": {
+            "blocks": [
+              20,
+              21,
+              22
+            ],
+            "phrases": [
+              "Close, dry, warm studio recording"
+            ]
+          },
+          "era": {
+            "blocks": [
+              15,
+              16,
+              17
+            ],
+            "phrases": [
+              "early 2000s feel"
+            ]
+          }
+        }
+      }
+    },
+    "05-ordinary-mixed-prompt": {
+      "kind": "parent",
+      "artists": [
+        "Flying Lotus",
+        "Norah Jones"
+      ],
+      "prompts": [
+        "TrackType: Music. Instrumental beat-driven piece with a foreground warped analog synth lead entering after four bars, playing slippery, bending phrases over a deep sub bass. Drums are a loose, off-grid kick and snare with stuttering glitch hi-hats and chopped percussion. Hazy, jazz-tinged electric piano chords drift underneath with ambient pads. Dreamy, introspective, downtempo mood, with tape-saturated lo-fi texture and a 2000s Los Angeles beat scene feel. Intimate vocal jazz-pop ballad led by a foreground warm female vocal, soft and breathy, entering after a short intro. Behind it, a gently rolling felt-touch piano plays sparse chords, with upright bass and brushed drums in an unhurried slow swing. Mellow major-seventh and minor-ninth harmony, relaxed and tender, late-night calm. Close, dry, warm studio recording with a subtle room ambience, early 2000s feel."
+      ],
+      "seed": 271828
+    },
+    "06-composable-blend": {
+      "kind": "cross",
+      "artists": [
+        "Flying Lotus",
+        "Norah Jones"
+      ],
+      "prompts": [
+        "TrackType: Music. Instrumental beat-driven piece with a foreground warped analog synth lead entering after four bars, playing slippery, bending phrases over a deep sub bass. Drums are a loose, off-grid kick and snare with stuttering glitch hi-hats and chopped percussion. Hazy, jazz-tinged electric piano chords drift underneath with ambient pads. Dreamy, introspective, downtempo mood, with tape-saturated lo-fi texture and a 2000s Los Angeles beat scene feel.",
+        "TrackType: Music. Intimate vocal jazz-pop ballad led by a foreground warm female vocal, soft and breathy, entering after a short intro. Behind it, a gently rolling felt-touch piano plays sparse chords, with upright bass and brushed drums in an unhurried slow swing. Mellow major-seventh and minor-ninth harmony, relaxed and tender, late-night calm. Close, dry, warm studio recording with a subtle room ambience, early 2000s feel."
+      ],
+      "seed": 271828
+    }
+  }
+}
