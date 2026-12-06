@@ -1,0 +1,173 @@
+{
+  "sampler": "pingpong",
+  "steps": 8,
+  "seconds": 20,
+  "conditions": {
+    "01-flying-lotus-regular": {
+      "kind": "parent",
+      "artists": [
+        "Flying Lotus"
+      ],
+      "prompts": [
+        "TrackType: Music. An original experimental electronic beat track in the style of Flying Lotus."
+      ],
+      "seed": 271828
+    },
+    "02-flying-lotus-enhanced": {
+      "kind": "parent",
+      "artists": [
+        "Flying Lotus"
+      ],
+      "prompts": [
+        "TrackType: Music. Instrumental beat-driven piece with a foreground warbling analog synth lead entering after a short intro, playing woozy, bending phrases over a deep sub bass. Drums are a loose, off-grid kick and snare with stuttering glitch edits and swung hi-hat ticks. Hazy, jazz-tinged extended chords on a detuned electric piano. Dreamy, introspective, downtempo energy with lo-fi tape saturation, vinyl crackle, and chopped, reversed textures in the background."
+      ],
+      "seed": 271828,
+      "steering": {
+        "odds": 4,
+        "cues": {
+          "instruments": {
+            "blocks": [
+              11,
+              12,
+              13
+            ],
+            "phrases": [
+              "foreground warbling analog synth lead",
+              "deep sub bass"
+            ]
+          },
+          "rhythm": {
+            "blocks": [
+              9,
+              10,
+              11
+            ],
+            "phrases": [
+              "loose, off-grid kick and snare",
+              "stuttering glitch edits"
+            ]
+          },
+          "harmony": {
+            "blocks": [
+              12,
+              13,
+              14
+            ],
+            "phrases": [
+              "jazz-tinged extended chords"
+            ]
+          },
+          "mood": {
+            "blocks": [
+              12,
+              13,
+              14
+            ],
+            "phrases": [
+              "Dreamy, introspective, downtempo energy"
+            ]
+          },
+          "texture": {
+            "blocks": [
+              20,
+              21,
+              22
+            ],
+            "phrases": [
+              "lo-fi tape saturation",
+              "chopped, reversed textures"
+            ]
+          }
+        }
+      }
+    },
+    "03-bach-regular": {
+      "kind": "parent",
+      "artists": [
+        "Johann Sebastian Bach"
+      ],
+      "prompts": [
+        "TrackType: Music. An original instrumental Baroque track in the style of Johann Sebastian Bach."
+      ],
+      "seed": 271828
+    },
+    "04-bach-enhanced": {
+      "kind": "parent",
+      "artists": [
+        "Johann Sebastian Bach"
+      ],
+      "prompts": [
+        "TrackType: Music. Foreground pipe organ plays an original contrapuntal fugue, entering alone with a clear subject, then adding second and third voices in imitation while pedal bass anchors the lowest line. Motoric eighth-note drive with crisp, detached articulation and no drums. Functional harmony in a minor key, with sequences and suspensions resolving to a bright major cadence. Stately, devout, intellectual mood. Resonant stone church acoustics with natural reverb. Early 18th-century German Baroque style."
+      ],
+      "seed": 271828,
+      "steering": {
+        "odds": 4,
+        "cues": {
+          "instruments": {
+            "blocks": [
+              11,
+              12,
+              13
+            ],
+            "phrases": [
+              "pedal bass"
+            ]
+          },
+          "mood": {
+            "blocks": [
+              12,
+              13,
+              14
+            ],
+            "phrases": [
+              "Stately, devout, intellectual mood"
+            ]
+          },
+          "texture": {
+            "blocks": [
+              20,
+              21,
+              22
+            ],
+            "phrases": [
+              "Resonant stone church acoustics"
+            ]
+          },
+          "era": {
+            "blocks": [
+              15,
+              16,
+              17
+            ],
+            "phrases": [
+              "Early 18th-century German Baroque style"
+            ]
+          }
+        }
+      }
+    },
+    "05-ordinary-mixed-prompt": {
+      "kind": "parent",
+      "artists": [
+        "Flying Lotus",
+        "Johann Sebastian Bach"
+      ],
+      "prompts": [
+        "TrackType: Music. Instrumental beat-driven piece with a foreground warbling analog synth lead entering after a short intro, playing woozy, bending phrases over a deep sub bass. Drums are a loose, off-grid kick and snare with stuttering glitch edits and swung hi-hat ticks. Hazy, jazz-tinged extended chords on a detuned electric piano. Dreamy, introspective, downtempo energy with lo-fi tape saturation, vinyl crackle, and chopped, reversed textures in the background. Foreground pipe organ plays an original contrapuntal fugue, entering alone with a clear subject, then adding second and third voices in imitation while pedal bass anchors the lowest line. Motoric eighth-note drive with crisp, detached articulation and no drums. Functional harmony in a minor key, with sequences and suspensions resolving to a bright major cadence. Stately, devout, intellectual mood. Resonant stone church acoustics with natural reverb. Early 18th-century German Baroque style."
+      ],
+      "seed": 271828
+    },
+    "06-composable-blend": {
+      "kind": "cross",
+      "artists": [
+        "Flying Lotus",
+        "Johann Sebastian Bach"
+      ],
+      "prompts": [
+        "TrackType: Music. Instrumental beat-driven piece with a foreground warbling analog synth lead entering after a short intro, playing woozy, bending phrases over a deep sub bass. Drums are a loose, off-grid kick and snare with stuttering glitch edits and swung hi-hat ticks. Hazy, jazz-tinged extended chords on a detuned electric piano. Dreamy, introspective, downtempo energy with lo-fi tape saturation, vinyl crackle, and chopped, reversed textures in the background.",
+        "TrackType: Music. Foreground pipe organ plays an original contrapuntal fugue, entering alone with a clear subject, then adding second and third voices in imitation while pedal bass anchors the lowest line. Motoric eighth-note drive with crisp, detached articulation and no drums. Functional harmony in a minor key, with sequences and suspensions resolving to a bright major cadence. Stately, devout, intellectual mood. Resonant stone church acoustics with natural reverb. Early 18th-century German Baroque style."
+      ],
+      "seed": 271828
+    }
+  }
+}

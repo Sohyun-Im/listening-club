@@ -48,6 +48,7 @@ Open [Cocktail Listening Club](http://127.0.0.1:8824/club/) while the atlas serv
 
 Each set compares regular solo prompts, Claude briefs with layer steering, one combined prompt, and composable guidance.
 
+- [Flying Lotus × Bach](demos/flying-lotus-bach-comparison/README.md)
 - [Miles Davis × Portishead](demos/miles-portishead-comparison/README.md)
 - [Flying Lotus × Norah Jones](demos/flying-lotus-norah-jones-comparison/README.md)
 
