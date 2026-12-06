@@ -1,11 +1,14 @@
 """Asynchronous Stable Audio 3 API and WAV slicing for continuations."""
+from array import array
 import io
 import json
+import math
 import os
 from pathlib import Path
 import re
 import secrets
 import shutil
+import sys
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -13,6 +16,9 @@ import wave
 
 API = "https://api.stability.ai/v2beta/audio"
 MAX_SECONDS = 380
+TAIL_SEARCH_SECONDS = 4
+START_SEARCH_SECONDS = 6
+JOIN_SECONDS = 0.16
 
 
 def seconds(path):
@@ -30,8 +36,8 @@ def tail(path, duration):
     return target.getvalue(), frames / source.getframerate()
 
 
-def cut(source_path, target_path, *, start, length, prefix=None):
-    """Keep the generated suffix, optionally prepending the original blend seed."""
+def cut(source_path, target_path, *, start, length):
+    """Write the requested PCM window to a standalone WAV."""
     with wave.open(str(source_path), "rb") as source, wave.open(str(target_path), "wb") as output:
         rate = source.getframerate()
         start_frame = round(start * rate)
@@ -39,18 +45,93 @@ def cut(source_path, target_path, *, start, length, prefix=None):
         if start_frame + count > source.getnframes():
             raise ValueError("Stable Audio returned less audio than requested.")
         output.setparams(source.getparams())
-        if prefix:
-            with wave.open(str(prefix), "rb") as original:
-                if (original.getnchannels(), original.getsampwidth(), original.getframerate()) != (
-                    source.getnchannels(), source.getsampwidth(), rate
-                ):
-                    raise ValueError("The blend seed and Stable Audio use different WAV formats.")
-                output.writeframesraw(original.readframes(original.getnframes()))
         source.setpos(start_frame)
         while count:
             n = min(count, 65536)
             output.writeframesraw(source.readframes(n))
             count -= n
+
+
+def _samples(data):
+    samples = array("h", data)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    return samples
+
+
+def _levels(sound, start, frames, window):
+    sound.setpos(start)
+    levels = []
+    for index in range(0, frames, window):
+        samples = _samples(sound.readframes(min(window, frames - index)))
+        levels.append(math.sqrt(sum(value * value for value in samples) / max(1, len(samples))))
+    return levels
+
+
+def _active_windows(levels):
+    if not levels:
+        return []
+    upper_quartile = sorted(levels)[min(len(levels) - 1, int(len(levels) * .75))]
+    threshold = max(65, upper_quartile * .15)
+    return [index for index, level in enumerate(levels) if level >= threshold and
+            (index > 0 and levels[index - 1] >= threshold
+             or index + 1 < len(levels) and levels[index + 1] >= threshold)]
+
+
+def trim_seed(source_path, trimmed_path):
+    """Remove a generated trailing fade or silence from the last four seconds."""
+    with wave.open(str(source_path), "rb") as sound:
+        rate = sound.getframerate()
+        total = sound.getnframes()
+        window = round(rate * .05)
+        scan = min(total, rate * (TAIL_SEARCH_SECONDS + 4))
+        first = total - scan
+        active = _active_windows(_levels(sound, first, scan, window))
+        active_end = min(total, first + (active[-1] + 1) * window) if active else total
+        end = max(total - TAIL_SEARCH_SECONDS * rate, active_end)
+    cut(source_path, trimmed_path, start=0, length=end / rate)
+    return end / rate
+
+
+def join_opener(seed_path, generated_path, target_path, *, context_seconds, total_seconds):
+    """Skip the extension's quiet lead-in and overlap the two active regions."""
+    with (wave.open(str(seed_path), "rb") as seed,
+          wave.open(str(generated_path), "rb") as generated,
+          wave.open(str(target_path), "wb") as output):
+        rate = seed.getframerate()
+        channels = seed.getnchannels()
+        if (seed.getsampwidth() != 2 or generated.getsampwidth() != 2
+            or generated.getframerate() != rate or generated.getnchannels() != channels):
+            raise ValueError("The opener and continuation use different PCM formats.")
+        start = round(context_seconds * rate)
+        window = round(rate * .05)
+        scan = min(generated.getnframes() - start, round(rate * (START_SEARCH_SECONDS + 2)))
+        active = _active_windows(_levels(generated, start, scan, window))
+        if active:
+            start += min(START_SEARCH_SECONDS * rate, active[0] * window)
+        overlap = round(JOIN_SECONDS * rate)
+        outgoing_frames = seed.getnframes()
+        tail_frames = total_seconds * rate - outgoing_frames
+        if start + overlap + tail_frames > generated.getnframes():
+            raise ValueError("Stable Audio returned too little audio to join the opener.")
+        output.setparams(seed.getparams())
+        output.writeframesraw(seed.readframes(outgoing_frames - overlap))
+        outgoing = _samples(seed.readframes(overlap))
+        generated.setpos(start)
+        incoming = _samples(generated.readframes(overlap))
+        for frame in range(overlap):
+            phase = frame / (overlap - 1) * math.pi / 2
+            fade_out, fade_in = math.cos(phase), math.sin(phase)
+            for index in range(frame * channels, (frame + 1) * channels):
+                value = round(outgoing[index] * fade_out + incoming[index] * fade_in)
+                outgoing[index] = max(-32768, min(32767, value))
+        if sys.byteorder != "little":
+            outgoing.byteswap()
+        output.writeframesraw(outgoing.tobytes())
+        while tail_frames:
+            frames = min(tail_frames, 65536)
+            output.writeframesraw(generated.readframes(frames))
+            tail_frames -= frames
 
 
 def multipart(fields, audio):

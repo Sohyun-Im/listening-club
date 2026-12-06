@@ -15,6 +15,8 @@ DATABASE = DATA / "artist-profiles.sqlite"
 ENDPOINT = "https://api.anthropic.com/v1/messages"
 CATEGORIES = ("instruments", "rhythm", "harmony", "mood", "texture", "era")
 PREFIX = "TrackType: Music."
+RECIPE_TOKENS = 4096
+RETRY_TOKENS = 8192
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -119,7 +121,7 @@ def build_context(db, artist_id, release_id, direction):
 def make_request(context, model):
     return {
         "model": model,
-        "max_tokens": 1024,
+        "max_tokens": RECIPE_TOKENS,
         "system": (ROOT / "claude_system_prompt.txt").read_text().strip(),
         "messages": [{"role": "user", "content": json.dumps(context, ensure_ascii=False)}],
         "output_config": {"format": {"type": "json_schema", "schema": SCHEMA}},
@@ -146,7 +148,33 @@ def validate_recipe(recipe):
     return recipe
 
 
-def call_claude(payload, key):
+
+def usable_recipe(recipe):
+    """Keep a valid brief and the highest-priority compatible boost phrases."""
+    prompt = recipe["prompt"]
+    if not isinstance(prompt, str):
+        raise ValueError("Claude did not return a text prompt.")
+    supplied = recipe["boost_words"]
+    accepted = {category: [] for category in CATEGORIES}
+    spans = []
+    for rank in range(2):
+        for category in CATEGORIES:
+            candidates = supplied.get(category, [])
+            if rank >= len(candidates) or len(spans) == 8:
+                continue
+            phrase = candidates[rank].strip()
+            if not phrase or len(phrase) > 100 or prompt.count(phrase) != 1:
+                continue
+            start = prompt.index(phrase)
+            stop = start + len(phrase)
+            if any(start < previous_stop and previous_start < stop
+                   for previous_start, previous_stop in spans):
+                continue
+            accepted[category].append(phrase)
+            spans.append((start, stop))
+    return validate_recipe({"prompt": prompt, "boost_words": accepted})
+
+def _request_claude(payload, key):
     request = Request(ENDPOINT, data=json.dumps(payload).encode(), headers={
         "x-api-key": key,
         "anthropic-version": "2023-06-01",
@@ -157,10 +185,20 @@ def call_claude(payload, key):
             data = json.load(response)
     except HTTPError as error:
         raise ValueError(f"Claude API returned HTTP {error.code}.") from error
+    return data
+
+
+def call_claude(payload, key, *, validate=validate_recipe):
+    data = _request_claude(payload, key)
+    if data.get("stop_reason") == "max_tokens" and payload["max_tokens"] < RETRY_TOKENS:
+        # Start fresh so a partial structured response never reaches the recipe validator.
+        data = _request_claude({**payload, "max_tokens": RETRY_TOKENS}, key)
+    if data.get("stop_reason") == "max_tokens":
+        raise ValueError("Claude reached the recipe token limit. Try generating the recipe again.")
     if data.get("stop_reason") != "end_turn":
         raise ValueError(f"Claude stopped before returning a complete recipe: {data.get('stop_reason')}")
     text = "".join(block["text"] for block in data["content"] if block["type"] == "text")
-    return validate_recipe(json.loads(text))
+    return validate(json.loads(text))
 
 
 def main():

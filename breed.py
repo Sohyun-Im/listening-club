@@ -118,7 +118,7 @@ def claude_genome(data, request_key=""):
 
     model = os.environ.get("ATLAS_CLAUDE_MODEL", "claude-sonnet-5-5")
     try:
-        recipe = claude.call_claude(claude.make_request(context, model), key)
+        recipe = claude.call_claude(claude.make_request(context, model), key, validate=claude.usable_recipe)
     except (URLError, TimeoutError) as error:
         raise ValueError("Could not reach the Claude API. Try writing the prompt again.") from error
     return {"prompt": recipe["prompt"], "source": "Claude", "cues": recipe["boost_words"]}
@@ -184,7 +184,7 @@ def peaks(path, count=72):
     with wave.open(str(path), "rb") as wav:
         frames = wav.getnframes()
         if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate(), frames) != (2, 2, 44100, 882000):
-            raise ValueError("RunPod returned an invalid WAV.")
+            raise ValueError("The Medium renderer returned an invalid WAV.")
         levels = []
         for i in range(count):
             segments = (i + 1) * frames // count - i * frames // count
@@ -193,11 +193,26 @@ def peaks(path, count=72):
                 samples.byteswap()
             levels.append(max(max(samples), -min(samples)))
     if not max(levels):
-        raise ValueError("RunPod returned silent audio.")
+        raise ValueError("The Medium renderer returned silent audio.")
     return [round(level / max(levels), 3) for level in levels]
 
 
-def render(folder, recipe):
+def render_command():
+    backend = os.environ.get("ATLAS_RENDER_BACKEND", "runpod")
+    if backend == "local":
+        runtime = Path(os.environ.get(
+            "SA3_MLX_RUNTIME", str(Path.home() / "development/sa3-looper/.local-runtime/mlx"),
+        )).expanduser()
+        python = os.path.expanduser(os.environ.get("ATLAS_LOCAL_PYTHON", sys.executable))
+        if not (runtime / "scripts/sa3_mlx.py").is_file():
+            raise FileNotFoundError("The local Stable Audio MLX runtime is missing.")
+        env = {key: value for key, value in os.environ.items()
+               if key not in {"ANTHROPIC_API_KEY", "STABILITY_API_KEY", "OPENAI_API_KEY"}}
+        env.update(ATLAS_MODEL_ROOT=str(runtime), ATLAS_LOCAL_MODEL_DATA=str(DATA),
+                   PYTHONPATH=os.pathsep.join(map(str, (runtime, runtime.parent / "python-deps"))))
+        return [python, "-u", "-"], env, "local-mlx"
+    if backend != "runpod":
+        raise ValueError("ATLAS_RENDER_BACKEND must be local or runpod.")
     host = os.environ.get("ATLAS_SSH_HOST", "root@194.68.245.38")
     port = os.environ.get("ATLAS_SSH_PORT", "22150")
     identity = os.environ.get("ATLAS_SSH_IDENTITY", "~/.ssh/id_ed25519")
@@ -205,24 +220,30 @@ def render(folder, recipe):
     python = os.environ.get("ATLAS_REMOTE_PYTHON", "/root/sa3_render_env/bin/python")
     remote = shlex.join([
         "env", "CUDA_HOME=/usr/local/cuda-13.2",
-        "PYTHONPATH=/workspace/sa3/genre_harmony_medium:/workspace/sa3/artist_keyword_dataset/cross-token-probe",
+        "PYTHONPATH=/workspace/sa3/genre_harmony_medium",
         python, "-u", "-",
     ])
+    command = [
+        "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=12",
+        "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
+        "-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={known_hosts}",
+        "-p", port, "-i", os.path.expanduser(identity), host, remote,
+    ]
+    return command, None, "runpod"
+
+
+def render(folder, recipe):
+    command, env, backend = render_command()
     source = (ROOT / "breed_worker.py").read_bytes()
     payload = ("RECIPE = " + repr(recipe) + "\n").encode() + source
     draft = folder / "track.partial"
-    log_file = folder / "runpod.log"
+    log_file = folder / f"{backend}.log"
     try:
         with draft.open("wb") as wav, log_file.open("wb") as log:
-            result = subprocess.run([
-                "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=12",
-                "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
-                "-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={known_hosts}",
-                "-p", port, "-i", os.path.expanduser(identity), host, remote,
-            ], input=payload, stdout=wav, stderr=log, timeout=600)
+            result = subprocess.run(command, input=payload, stdout=wav, stderr=log, timeout=600, env=env)
         if result.returncode:
             lines = log_file.read_text(errors="replace").splitlines()
-            raise RuntimeError(lines[-1][-300:] if lines else "RunPod closed before returning audio.")
+            raise RuntimeError(lines[-1][-300:] if lines else f"The {backend} renderer closed before returning audio.")
         waveform = peaks(draft)
         draft.replace(folder / "track.wav")
         return waveform

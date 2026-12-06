@@ -3,31 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1f120d">
+  <meta name="theme-color" content="#1e1a32">
   <title>Cocktail Listening Club</title>
-  <link rel="stylesheet" href="styles.css?v=cocktail-wall">
-  <link rel="preload" as="image" href="assets/club-wall.webp">
-  <script type="module" src="club.js?v=cocktail-wall"></script>
+  <link rel="stylesheet" href="styles.css?v=full-room">
+  <link rel="preload" as="image" href="assets/anime-wall.webp">
+  <script type="module" src="club.js?v=full-room"></script>
 </head>
 <body data-scene="room">
-  <header class="topbar">
-    <div class="frame masthead">
-      <a class="brand" href="#room" aria-label="Cocktail Listening Club home">
-        <span class="club-mark" aria-hidden="true"><span></span></span>
-        <span>Cocktail Listening Club</span>
-      </a>
-      <nav class="scene-nav" aria-label="Rooms">
-        <a href="#room" aria-current="location">Room</a>
-        <a href="#wall">Record Wall</a>
-        <a href="#booth">The booth</a>
-      </nav>
-    </div>
-  </header>
-
   <main class="frame">
     <section class="room-scene" id="room" aria-labelledby="room-title" hidden>
       <h1 id="room-title" class="sr-only">Listening room</h1>
       <div id="room-viewport"></div>
+      <button class="room-switch" id="room-switch" type="button" aria-pressed="false">
+        <span class="lamp" aria-hidden="true"></span> Room sound
+      </button>
       <div class="room-fallback" id="room-fallback" hidden>
         <a class="button" href="#wall">Open Record Wall</a>
         <a class="button" href="#booth">Go to the booth</a>
@@ -56,7 +45,8 @@
         <p class="room-hint" id="room-hint"><span class="desktop-hint">WASD to walk · Drag to look · Click a bin</span><span class="touch-hint">Tap a bin or turntable · Drag to look</span></p>
       </div>
       <div id="room-held" class="room-held" hidden>
-        <span id="room-held-title" class="generated-sleeve sleeve-name"></span>
+        <span class="generated-sleeve" hidden><span id="room-held-title" class="sleeve-name"></span></span>
+        <span class="generated-sleeve" hidden><span id="room-held-second" class="sleeve-name"></span></span>
       </div>
     </section>
 
@@ -64,6 +54,7 @@
     <section class="wall scene" id="record-wall" aria-labelledby="wall-title">
       <div class="wall-head">
         <div class="wall-heading">
+          <a class="icon-button scene-return" href="#room" aria-label="Return to the listening room" title="Return to the listening room">←</a>
           <button id="wall-back" class="button wall-back" type="button" hidden>← All bins</button>
           <h1 id="wall-title" tabindex="-1">Record Wall</h1>
         </div>
@@ -102,7 +93,10 @@
 
     <section class="booth scene" id="booth" aria-labelledby="booth-title" hidden>
       <div class="booth-head">
-        <h1 id="booth-title">The booth</h1>
+        <div class="wall-heading">
+          <a class="icon-button scene-return" href="#room" aria-label="Return to the listening room" title="Return to the listening room">←</a>
+          <h1 id="booth-title">The booth</h1>
+        </div>
         <span data-session-mode>Local preview</span>
       </div>
       <div class="console">

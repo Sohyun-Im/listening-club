@@ -37,7 +37,8 @@ def plan(minutes):
 def config():
     claude = bool(os.environ.get("ANTHROPIC_API_KEY"))
     stability = bool(os.environ.get("STABILITY_API_KEY"))
-    return {"enabled": claude and stability, "claude": claude, "stability": stability}
+    return {"enabled": claude and stability, "claude": claude, "stability": stability,
+            "seed_backend": os.environ.get("ATLAS_RENDER_BACKEND", "runpod")}
 
 
 def normalize(source, output):
@@ -64,6 +65,7 @@ class Stream:
         self.error = None
         self.stopped = Event()
         self.prompts = None
+        self.opening = False
         self.seed = secrets.randbelow(2**31)
 
     def chunk(self, index):
@@ -73,6 +75,7 @@ class Stream:
         return {
             "id": self.id, "artists": self.artists, "state": self.state,
             "playing": self.playing, "total": len(self.durations), "error": self.error,
+            "opening": {"seconds": 20, "url": f"/club-audio/{self.id}/seed.wav"} if self.opening else None,
             "segments": [
                 {"index": i, "seconds": self.durations[i], "url": f"/club-audio/{self.id}/{i}.wav"}
                 for i in range(self.ready)
@@ -84,7 +87,9 @@ class Sessions:
     def __init__(self, root, gpu_pool):
         self.root = root
         self.gpu_pool = gpu_pool
-        self.workers = ThreadPoolExecutor(max_workers=max(1, min(8, int(os.environ.get("CLUB_WORKERS", 3)))))
+        worker_count = max(1, min(8, int(os.environ.get("CLUB_WORKERS", 3))))
+        self.workers = ThreadPoolExecutor(max_workers=worker_count)
+        self.prompt_workers = ThreadPoolExecutor(max_workers=max(2, worker_count))
         self.lock = Lock()
         self.streams = {}
 
@@ -121,7 +126,11 @@ class Sessions:
             if not STREAM_ID.fullmatch(session_id):
                 return None
             stream = self.streams.get(session_id)
-            return stream.chunk(index) if stream and 0 <= index < stream.ready else None
+            if stream is None:
+                return None
+            if index == "seed":
+                return stream.folder / "seed.wav" if stream.opening else None
+            return stream.chunk(index) if 0 <= index < stream.ready else None
 
     def played(self, session_id, index):
         with self.lock:
@@ -147,13 +156,13 @@ class Sessions:
             stream.state = "stopped"
             return stream.snapshot()
 
-    def _seed_blend(self, folder, stream):
+    def _render_seed(self, folder, stream):
         if stream.stopped.is_set():
             return None
-        blend_path = folder / "track.wav"
-        breed.render(folder, {"kind": "cross", "artists": stream.artists, "prompts": stream.prompts,
+        kind = "cross" if len(stream.artists) == 2 else "parent"
+        breed.render(folder, {"kind": kind, "artists": stream.artists, "prompts": stream.prompts,
                               "seed": stream.seed})
-        return blend_path
+        return folder / "track.wav"
 
     def _produce(self, stream, index):
         with self.lock:
@@ -164,40 +173,53 @@ class Sessions:
             with TemporaryDirectory(dir=stream.folder) as temporary:
                 work = Path(temporary)
                 if stream.prompts is None:
-                    stream.prompts = []
-                    for name in stream.artists:
+                    def write_prompt(name):
                         if stream.stopped.is_set():
-                            return
-                        stream.prompts.append(breed.claude_genome({"artist": name})["prompt"])
+                            return None
+                        return breed.claude_genome({"artist": name})["prompt"]
+
+                    stream.prompts = list(self.prompt_workers.map(write_prompt, stream.artists))
+                    if stream.stopped.is_set():
+                        return
                 prompt = " ".join(stream.prompts)
                 original = None
-                reference = None
                 length = stream.durations[index]
                 if index:
                     reference = stream.chunk(index - 1)
-                elif len(stream.artists) == 2:
-                    original = self.gpu_pool.submit(self._seed_blend, work, stream).result()
+                else:
+                    original = self.gpu_pool.submit(self._render_seed, work, stream).result()
                     if original is None:
                         return
+                    if audio.seconds(original) != 20:
+                        raise ValueError("Stable Audio 3 Medium did not return a 20-second seed.")
+                    with self.lock:
+                        if stream.stopped.is_set():
+                            return
+                        reference = stream.folder / "seed.wav"
+                        original.replace(reference)
+                        stream.opening = True
+                    original = work / "trimmed-seed.wav"
+                    seed_length = audio.trim_seed(reference, original)
                     reference = original
-                    length -= round(audio.seconds(original))
+                    length -= seed_length
 
                 raw = work / "provider.wav"
                 normalized = work / "normalized.wav"
                 ready = work / "segment.wav"
-                offset = 0
-                if reference:
-                    context, offset = audio.tail(reference, CONTEXT_SECONDS)
-                    finished = audio.generate(
-                        prompt + " Continue the existing music seamlessly.", math.ceil(offset + length), raw,
-                        audio=context, mask_start=offset, stopped=stream.stopped.is_set,
-                    )
-                else:
-                    finished = audio.generate(prompt, length, raw, stopped=stream.stopped.is_set)
+                context, offset = audio.tail(reference, CONTEXT_SECONDS)
+                extra = audio.START_SEARCH_SECONDS + audio.JOIN_SECONDS if original else 0
+                finished = audio.generate(
+                    prompt + " Continue the existing music seamlessly.", math.ceil(offset + length + extra), raw,
+                    audio=context, mask_start=offset, stopped=stream.stopped.is_set,
+                )
                 if not finished:
                     return
                 normalize(raw, normalized)
-                audio.cut(normalized, ready, start=offset, length=length, prefix=original)
+                if original:
+                    audio.join_opener(original, normalized, ready, context_seconds=offset,
+                                      total_seconds=stream.durations[index])
+                else:
+                    audio.cut(normalized, ready, start=offset, length=length)
 
                 with self.lock:
                     if stream.stopped.is_set():

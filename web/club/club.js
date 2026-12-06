@@ -1,6 +1,7 @@
 import { mountWall } from "./wall.js?v=cocktail-wall";
 import { buildSleeveCatalog, sleeveColor, sleeveRecord, stageName } from "./sleeve-catalog.js?v=stage-names";
-import { LivePlayer, liveConfig } from "./live-player.js?v=1";
+import { LivePlayer, fadeGain, liveConfig, TRACK_FADE_SECONDS } from "./live-player.js?v=radio";
+import { createRadio } from "./radio.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -11,9 +12,13 @@ const openerMinutes = 3;
 const batchMinutes = 15;
 const handoffSeconds = 1.2;
 const seekSeconds = 0.025;
+const roomLevel = 0.194; // About -29 LUFS for the lobby bed.
 
 let context;
+let mix;
+let radio;
 let liveEnabled = false;
+let audibleDeck = null;
 
 function canPlay(deck) {
   return Boolean(deck.record && (deck.record.audio || liveEnabled));
@@ -23,7 +28,12 @@ const audioCache = new Map();
 
 function audioContext() {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
-  context ??= new AudioContext();
+  if (!context) {
+    context = new AudioContext();
+    mix = context.createGain();
+    mix.connect(context.destination);
+    radio = createRadio(context, mix, announce);
+  }
   return context;
 }
 
@@ -45,20 +55,6 @@ function clip(url) {
     request.catch(() => audioCache.delete(url));
   }
   return audioCache.get(url);
-}
-
-function fadeGain(param, destination, time, seconds) {
-  const origin = param.value;
-  if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(time);
-  else param.cancelScheduledValues(time);
-  param.setValueAtTime(origin, time);
-  // Sine and cosine gain curves keep the center of a crossfade from dipping.
-  for (let step = 1; step <= 12; step++) {
-    const progress = step / 12;
-    const mix = Math.sin(progress * Math.PI / 2) ** 2;
-    const gain = Math.sqrt(origin ** 2 * (1 - mix) + destination ** 2 * mix);
-    param.linearRampToValueAtTime(gain, time + seconds * progress);
-  }
 }
 
 function releaseVoice(voice, time, seconds) {
@@ -101,7 +97,7 @@ class Player {
     if (!this.gain) {
       this.gain = ctx.createGain();
       this.gain.gain.value = this.level;
-      this.gain.connect(ctx.destination);
+      this.gain.connect(mix);
     }
     const source = ctx.createBufferSource();
     source.buffer = this.buffer;
@@ -204,11 +200,12 @@ let wallView;
 let blendClips = [];
 let chosenRecord;
 let minutes = selectedMinutes();
+const room = { enabled: true, requested: false, pending: false, player: new Player(0) };
+const tape = { seated: false, pending: false, player: new Player(0) };
 let walkView;
 let loadingRoom;
 let wallFromRoom = false;
 let requestedWallBin;
-let footfall = 0;
 
 function setRange(range, value, max = Number(range.max)) {
   range.value = value;
@@ -251,6 +248,7 @@ function makeDeck(label, style) {
   deck.gain.addEventListener("input", () => {
     setRange(deck.gain, Number(deck.gain.value));
     deck.player.setLevel(knobLevel(deck.gain.value));
+    syncRoom();
   });
   deck.seek.addEventListener("input", () => {
     deck.player.seek(Number(deck.seek.value));
@@ -290,16 +288,17 @@ function updateWalkDecks() {
   walkView?.updateDecks(decks.map(({ record, player }) => ({ record, playing: player.playing })));
 }
 
+const foleySamples = { sleeve: 6, needle: 7 };
+
 function foley(effect) {
-  if (!context || context.state !== "running") return;
-  const stride = effect === "step" ? footfall++ : 0;
-  const sample = effect === "step" ? stride % 6 : effect === "sleeve" ? 6 : 7;
+  const sample = foleySamples[effect];
+  if (sample === undefined || !context || context.state !== "running") return;
   clip("assets/audio/club-foley.wav").then((buffer) => {
     if (context.state !== "running") return;
     const source = context.createBufferSource();
     const volume = context.createGain();
     source.buffer = buffer;
-    volume.gain.value = effect === "step" ? .73 : .63;
+    volume.gain.value = .63;
     source.connect(volume).connect(context.destination);
     source.onended = () => { source.disconnect(); volume.disconnect(); };
     source.start(context.currentTime, sample * .48, .465);
@@ -307,7 +306,7 @@ function foley(effect) {
 }
 
 function roomGesture() {
-  resumeAudio().then(() => clip("assets/audio/club-foley.wav")).catch(() => {});
+  wakeRoom().then(() => clip("assets/audio/club-foley.wav")).catch(() => {});
 }
 
 function openWalkthrough() {
@@ -316,7 +315,7 @@ function openWalkthrough() {
     return;
   }
   if (loadingRoom || !catalogue) return;
-  loadingRoom = import("./room.js?v=cocktail-wall").then(({ mountRoom }) => {
+  loadingRoom = import("./room.js?v=two-sleeves").then(({ mountRoom }) => {
     walkView = mountRoom({
       viewport: byId("room-viewport"),
       catalogue,
@@ -330,19 +329,25 @@ function openWalkthrough() {
         cue(decks[index], record, false);
         if (record.audio) clip(record.audio).catch(() => {});
       },
-      onSeat: (entry) => {
-
-        if (entry && decks[entry.index].record === entry.record && canPlay(decks[entry.index])) {
+      onSeat: (record) => {
+        tape.seated = true;
+        if (record && !audibleDeck?.player.playing
+          && decks[0].record === record && canPlay(decks[0])) {
           foley("needle");
-          playDeck(decks[entry.index], 255);
+          playDeck(decks[0], 255);
         }
+        syncRoom();
       },
+      onStand: () => { tape.seated = false; syncRoom(); },
       onGesture: roomGesture,
       sound: foley,
-      availableDeck: () => {
-        const empty = decks.findIndex((deck) => !deck.record);
-        const idle = decks.findIndex((deck) => !deck.player.playing);
-        return empty >= 0 ? empty : idle >= 0 ? idle : 0;
+      availableDeck: (queued = []) => {
+        const indices = [0, 1];
+        const open = indices.filter((index) => !queued[index] || queued[index] !== decks[index].record);
+        const candidates = open.length ? open : indices;
+        return candidates.find((index) => !decks[index].record)
+          ?? candidates.find((index) => !decks[index].player.playing)
+          ?? candidates[0];
       },
     });
     byId("room-panel").hidden = false;
@@ -364,10 +369,6 @@ function showScene() {
   byId("booth").hidden = scene !== "booth";
   byId("room").hidden = scene !== "room";
   byId("transport-dock").hidden = scene !== "wall";
-  for (const link of $$(".scene-nav a")) {
-    if (link.hash === `#${scene}`) link.setAttribute("aria-current", "location");
-    else link.removeAttribute("aria-current");
-  }
   if (scene === "room") openWalkthrough();
   else walkView?.setActive(false);
   if (scene === "wall") {
@@ -405,7 +406,8 @@ function updateDeck(deck) {
 
   if (!record) deck.status.textContent = "Empty";
   else if (deck.loading) deck.status.textContent = liveEnabled ? "Generating…" : "Cueing…";
-  else if (deck.error) deck.status.textContent = player.playing ? "Playing · Next segment unavailable" : "Audio unavailable";
+  else if (deck.error) deck.status.textContent = typeof deck.error === "string" ? deck.error
+    : player.playing ? "Playing · Next segment unavailable" : "Audio unavailable";
   else if (deck.ended) deck.status.textContent = "Session ended";
   else if (player.playing) deck.status.textContent = player instanceof LivePlayer ? "Playing · Live" : "Playing · Loop";
   else if (liveEnabled) deck.status.textContent = player.duration ? "Paused" : "Ready to generate";
@@ -433,6 +435,7 @@ function updateDeck(deck) {
 
 function assign(deck, record) {
   deck.version++;
+  if (audibleDeck === deck) audibleDeck = null;
   if (deck.player instanceof LivePlayer) {
     const level = deck.player.level;
     deck.player.dispose();
@@ -444,39 +447,102 @@ function assign(deck, record) {
   deck.ended = false;
   deck.player.setBuffer(null);
   updateDeck(deck);
+  syncRoom();
 }
 
-function pauseDeck(deck) {
-  deck.player.pause();
+function pauseDeck(deck, seconds = handoffSeconds) {
+  deck.player.pause(seconds);
   updateDeck(deck);
 }
 
-async function resumeAudio() {
+function activateDeck(deck) {
+  if (audibleDeck === deck) return;
+  const previous = audibleDeck;
+  audibleDeck = deck;
+  radio?.start();
+  for (const other of [...decks, blend]) {
+    if (other === deck || (!other.player.playing && !(other === previous && other.loading))) continue;
+    other.loading = false;
+    pauseDeck(other, TRACK_FADE_SECONDS);
+  }
+}
+
+function cancelPending(deck) {
+  deck.version++;
+  if (deck.player instanceof LivePlayer) {
+    deck.player.dispose();
+    deck.player = new Player(knobLevel(deck.gain.value));
+  }
+  deck.loading = false;
+  updateDeck(deck);
+}
+
+function syncTape(deckIsAudible) {
+  const active = tape.seated && deckIsAudible;
+  if (tape.player.buffer) {
+    if (active) tape.player.play(seekSeconds);
+    tape.player.setLevel(active ? .16 : 0, .67);
+  } else if (active && !tape.pending) {
+    tape.pending = true;
+    clip("assets/audio/tape-hiss.wav").then((buffer) => {
+      tape.player.setBuffer(buffer);
+      syncRoom();
+    }).catch(() => {}).finally(() => { tape.pending = false; });
+  }
+}
+
+function syncRoom() {
+  const active = room.enabled && room.requested;
+  const deckIsAudible = [...decks, blend].some((deck) => deck.player.playing && deck.player.level > 0);
+  syncTape(deckIsAudible);
+  const button = byId("room-switch");
+  button.setAttribute("aria-pressed", String(active));
+  button.dataset.ducked = String(deckIsAudible);
+  if (room.player.buffer) {
+    if (active) room.player.play(seekSeconds);
+    room.player.setLevel(active && !deckIsAudible ? roomLevel : 0, handoffSeconds);
+    return;
+  }
+  if (!active) return;
+  if (!room.pending) {
+    room.pending = true;
+    clip("assets/audio/lobby-jazz.mp3").then((buffer) => {
+      room.player.setBuffer(buffer);
+      syncRoom();
+    }).catch(() => {
+      room.requested = false;
+      byId("room-switch").setAttribute("aria-pressed", "false");
+      announce("Room sound could not load.");
+    }).finally(() => { room.pending = false; });
+  }
+}
+
+async function wakeRoom() {
   const ctx = audioContext();
   if (ctx.state !== "running") await ctx.resume();
+  room.requested = true;
+  syncRoom();
 }
 
 async function playLiveDeck(deck) {
   const revision = deck.version;
   const record = deck.record;
   try {
-    await resumeAudio();
+    await wakeRoom();
     if (deck.version !== revision) return;
     if (deck.ended || !(deck.player instanceof LivePlayer)) {
       if (deck.player instanceof LivePlayer) deck.player.dispose();
       const names = record.pair ? record.pair.map((source) => source.sourceArtist) : [record.sourceArtist];
-      deck.player = new LivePlayer(audioContext(), knobLevel(deck.gain.value), names, minutes,
+      deck.player = new LivePlayer(audioContext(), mix, knobLevel(deck.gain.value), names, minutes,
         ({ ended = false, error = "", waiting = false } = {}) => {
           if (deck.version !== revision) return;
           deck.loading = waiting;
-          deck.error = Boolean(error);
+          deck.error = error || false;
           deck.ended = ended;
           if (error) announce(error);
-          if (deck.player.playing) {
-            if (deck === blend) decks.forEach(pauseDeck);
-            else if (blend.player.playing) pauseDeck(blend);
-          }
+          if (deck.player.playing) activateDeck(deck);
           updateDeck(deck);
+          syncRoom();
         });
     }
     deck.ended = false;
@@ -487,15 +553,23 @@ async function playLiveDeck(deck) {
   } catch (error) {
     if (deck.version === revision) {
       deck.loading = false;
-      deck.error = true;
+      deck.error = error.message;
+      if (deck.player instanceof LivePlayer && !deck.player.duration) {
+        deck.player.dispose();
+        deck.player = new Player(knobLevel(deck.gain.value));
+      }
       announce(error.message);
       updateDeck(deck);
+      syncRoom();
     }
   }
 }
 
 async function playDeck(deck, hold = 0) {
-  if (!canPlay(deck) || deck.loading) return;
+  if (!canPlay(deck) || deck.loading || deck.player.playing) return;
+  for (const other of [...decks, blend]) {
+    if (other !== deck && other !== audibleDeck && other.loading) cancelPending(other);
+  }
   if (liveEnabled) return playLiveDeck(deck);
   const revision = ++deck.version;
   const source = deck.record.audio;
@@ -505,7 +579,7 @@ async function playDeck(deck, hold = 0) {
   deck.loading = !deck.player.duration;
   updateDeck(deck);
   try {
-    await resumeAudio();
+    await wakeRoom();
     if (revision !== deck.version) return;
     if (!deck.player.duration) {
       const [buffer] = await Promise.all([
@@ -515,9 +589,8 @@ async function playDeck(deck, hold = 0) {
       if (revision !== deck.version) return;
       deck.player.setBuffer(buffer);
     }
-    if (deck === blend) decks.forEach(pauseDeck);
-    else if (blend.player.playing) pauseDeck(blend);
-    deck.player.play();
+    deck.player.play(TRACK_FADE_SECONDS);
+    activateDeck(deck);
   } catch {
     if (revision === deck.version) {
       deck.error = true;
@@ -527,29 +600,30 @@ async function playDeck(deck, hold = 0) {
     if (revision === deck.version) {
       deck.loading = false;
       updateDeck(deck);
+      syncRoom();
     }
   }
 }
 
 function toggleDeck(deck) {
   if (deck.loading && deck.player instanceof LivePlayer) {
-    deck.player.dispose();
-    deck.player = new Player(knobLevel(deck.gain.value));
-    deck.version++;
-    deck.loading = false;
-    updateDeck(deck);
+    cancelPending(deck);
+    syncRoom();
     return;
   }
   if (deck.player.playing) {
     pauseDeck(deck);
+    syncRoom();
   } else {
     playDeck(deck, 700);
   }
 }
 
-function resetBlend() {
-  assign(blend, null);
-  byId("blend-result").hidden = true;
+function resetBlend({ preservePlaying = false } = {}) {
+  if (!preservePlaying || (!blend.player.playing && !blend.loading)) {
+    assign(blend, null);
+    byId("blend-result").hidden = true;
+  }
   const [first, second] = decks.map((deck) => deck.record);
   const [a, b] = [first?.artist, second?.artist];
   byId("blend-button").disabled = !a || !b || (liveEnabled && first.sourceArtist === second.sourceArtist);
@@ -571,9 +645,9 @@ function markCues() {
   }
 }
 
-function cue(deck, record, autoplay = true) {
+function cue(deck, record, autoplay = deck === decks[0]) {
   assign(deck, record);
-  resetBlend();
+  resetBlend({ preservePlaying: true });
   markCues();
   if (!record) {
     announce(`${deck.label} cleared.`);
@@ -581,7 +655,7 @@ function cue(deck, record, autoplay = true) {
   }
   announce(`${record.title} cued on ${deck.label}.`);
   if (autoplay && canPlay(deck)) playDeck(deck, 760);
-  else resumeAudio().catch(() => {});
+  else wakeRoom().catch(() => {});
 }
 
 function showRecord(record) {
@@ -677,6 +751,16 @@ byId("room-pick-up").addEventListener("click", () => {
   location.hash = "room";
 });
 
+document.addEventListener("click", (event) => {
+  if (event.target instanceof Element && event.target.closest("#room-switch")) return;
+  if (!room.requested) wakeRoom().catch(() => {});
+}, { capture: true, once: true });
+
+byId("room-switch").addEventListener("click", () => {
+  room.enabled = !(room.requested && room.enabled);
+  wakeRoom().catch(() => announce("Room sound could not start."));
+});
+
 byId("blend-button").addEventListener("click", () => {
   const pair = decks.map((deck) => deck.record);
   if (pair.some((record) => !record)) return;
@@ -703,6 +787,7 @@ setInterval(() => {
     if (deck.player.elapsed >= minutes * 60) {
       deck.ended = true;
       pauseDeck(deck);
+      syncRoom();
     } else {
       updateTime(deck);
     }
@@ -714,7 +799,8 @@ renderPlan();
 liveConfig().then((settings) => {
   liveEnabled = settings.enabled;
   for (const label of $$("[data-session-mode]")) {
-    label.textContent = liveEnabled ? "Live generation" : "Local preview";
+    label.textContent = !liveEnabled ? "Local preview"
+      : settings.seed_backend === "local" ? "Live generation · Local Medium" : "Live generation";
   }
   decks.forEach(updateDeck);
   if (liveEnabled) resetBlend();

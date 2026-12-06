@@ -4,7 +4,7 @@ import { recordFor, sleeveColor } from "./sleeve-catalog.js?v=stage-names";
 const eyeHeight = 1.67;
 const sittingHeight = 1.17;
 const walkingSpeed = 2.46;
-const stepDistance = .57;
+const strideLength = .57;
 const counts = new Intl.NumberFormat("en");
 const walkKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const clamp = THREE.MathUtils.clamp;
@@ -34,7 +34,7 @@ function walkingRoute(from, destination) {
   return [destination];
 }
 
-export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onSeat, onGesture, sound, availableDeck }) {
+export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onSeat, onStand, onGesture, sound, availableDeck }) {
   const get = (id) => document.getElementById(id);
   const { camera, renderer, targets, racks, resize, render, updateDecks, updateRack } = makeListeningScene(viewport, catalogue);
   const canvas = renderer.domElement;
@@ -48,7 +48,6 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
     a: get("room-drop-a"),
     b: get("room-drop-b"),
     held: get("room-held"),
-    heldTitle: get("room-held-title"),
     status: get("room-status"),
     bins: get("room-bins"),
     binSelect: get("room-bin-select"),
@@ -61,10 +60,10 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
   };
   controls.binSelect.replaceChildren(new Option("Choose a bin", ""),
     ...[...racks.values()].map(({ bin }) => new Option(bin.title, bin.id)));
-  const position = new THREE.Vector3(.35, eyeHeight, 4.70);
-  let [yaw, pitch] = getLookAngles(position.x, position.y, position.z, [-.3, 1.72, -4.43]);
-  let held;
-  let queued;
+  const position = new THREE.Vector3(.56, eyeHeight, 4.70);
+  let [yaw, pitch] = getLookAngles(position.x, position.y, position.z, [-.09, 1.58, -4.43]);
+  const held = [];
+  const queued = [null, null];
   let seated = false;
   let hasSat = false;
   let seatMove;
@@ -73,7 +72,6 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
   let glance;
   let active = false;
   let previousTime;
-  let stepAt = .20;
   let phase = 0;
   let bob = 0;
   let pointer;
@@ -101,20 +99,30 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
     const boothNear = near(position, stops.booth);
     const binReady = Boolean(readyToFlip());
     const at = binPosition();
-    const pose = [rackNear, boothNear, Boolean(walking), Boolean(held), Boolean(queued), seated,
+    const carrying = held.length > 0;
+    const readyToPlay = carrying || queued.some(Boolean);
+    const pose = [rackNear, boothNear, Boolean(walking), held.length, readyToPlay, seated,
       Boolean(seatMove), activeRack?.bin.id, binReady, at].join();
     if (pose === lastControls) return;
     lastControls = pose;
     controls.rack.textContent = rackNear ? "Browse inspirations" : "Walk to the wall";
     controls.booth.textContent = boothNear ? "Open booth" : "Walk to turntables";
-    controls.chair.textContent = seated ? "Stand up" : held || queued ? "Sit & listen" : "Sit in the chair";
+    controls.chair.textContent = seated ? "Stand up" : readyToPlay ? "Sit & listen" : "Sit in the chair";
     controls.rack.hidden = seated;
-    controls.booth.hidden = seated || (held && boothNear);
-    controls.chair.hidden = !(held || queued || seated || hasSat);
+    controls.booth.hidden = seated || (carrying && boothNear);
+    controls.chair.hidden = !(readyToPlay || seated || hasSat);
     controls.chair.disabled = Boolean(seatMove);
-    controls.a.hidden = !(held && boothNear && !seated);
+    controls.a.hidden = !(carrying && boothNear && !seated);
     controls.b.hidden = controls.a.hidden;
-    controls.held.hidden = !held;
+    controls.held.hidden = !carrying;
+    for (const [index, sleeve] of [...controls.held.children].entries()) {
+      const record = held[index];
+      sleeve.hidden = !record;
+      if (record) {
+        sleeve.firstElementChild.textContent = record.title;
+        sleeve.style.setProperty("--sleeve-color", sleeveColor(record.artist));
+      }
+    }
     controls.bins.hidden = !rackNear || seated || Boolean(walking);
     controls.binSelect.value = activeRack?.bin.id ?? "";
     controls.flip.hidden = !binReady;
@@ -154,20 +162,24 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
   }
 
   function pick(record) {
-    held = record;
-    controls.heldTitle.textContent = record.title;
-    controls.heldTitle.style.setProperty("--sleeve-color", sleeveColor(record.artist));
+    if (held.length === 2) {
+      inform("Put a sleeve down first");
+      return;
+    }
+    if (held.some((sleeve) => sleeve.id === record.id)) {
+      inform(`${record.title} is already in hand`);
+      return;
+    }
+    held.push(record);
     inform(`${record.title} in hand`);
-    sound("sleeve");
     refreshControls();
   }
 
   function settleRecord(index) {
-    if (!held) return;
-    const record = held;
-    held = null;
+    const record = held.shift();
+    if (!record) return;
     onPlace(index, record);
-    queued = { index, record };
+    queued[index] = record;
     inform(`${record.title} on Deck ${index ? "B" : "A"}`);
     sound("sleeve");
     refreshControls();
@@ -175,6 +187,7 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
 
   function stand() {
     seated = false;
+    onStand();
     seatMove = { seated: false, elapsed: 0, firstY: position.y, firstZ: position.z };
     inform("");
     refreshControls();
@@ -182,7 +195,11 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
 
   function sit() {
     if (seated || seatMove) return;
-    if (held) settleRecord(availableDeck());
+    if (held.length) {
+      const first = availableDeck(held.length === 1 ? queued : undefined);
+      settleRecord(first);
+      if (held.length) settleRecord(1 - first);
+    }
     seated = true;
     hasSat = true;
     seatMove = { seated: true, elapsed: 0, firstY: position.y, firstZ: position.z };
@@ -207,7 +224,7 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
       else if (action.index === binPosition()) pickFront();
       else setBinPosition(action.index, true);
     } else if (action.type === "deck") {
-      const whenThere = held ? () => settleRecord(action.index) : onBooth;
+      const whenThere = held.length ? () => settleRecord(action.index) : onBooth;
       if (near(position, stops.booth)) whenThere();
       else travel("booth", whenThere);
     } else if (action.type === "chair") {
@@ -309,8 +326,8 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
       seatMove = null;
       if (nowSeated) {
         inform("");
-        onSeat(queued);
-        queued = null;
+        onSeat(queued[0]);
+        queued.fill(null);
       }
     }
   }
@@ -326,15 +343,8 @@ export function mountRoom({ viewport, catalogue, onBrowse, onBooth, onPlace, onS
       glance.remaining -= delta;
       if (glance.remaining <= 0) glance = null;
     }
-    if (traveled) {
-      phase += traveled;
-      stepAt -= traveled;
-      if (stepAt <= 0) {
-        sound("step");
-        stepAt += stepDistance;
-      }
-    } else if (!walking && keys.size === 0) stepAt = Math.min(stepAt, .22);
-    bob = THREE.MathUtils.damp(bob, traveled && !reduceMotion ? Math.sin(phase * Math.PI / stepDistance) * .033 : 0, 14, delta);
+    phase += traveled;
+    bob = THREE.MathUtils.damp(bob, traveled && !reduceMotion ? Math.sin(phase * Math.PI / strideLength) * .033 : 0, 14, delta);
     camera.position.set(position.x, position.y + bob, position.z);
     camera.rotation.set(pitch, yaw, bob * .12, "YXZ");
     refreshControls();
